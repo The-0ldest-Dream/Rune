@@ -18,6 +18,7 @@ import ArtistsPage from './views/Artists.jsx';
 import { AlbumPage, ArtistPage } from './views/Detail.jsx';
 import { LocalPage, PlaylistPage, PlaylistsPage } from './views/Library.jsx';
 import VideosPage from './views/Videos.jsx';
+import DownloadsPage from './views/Downloads.jsx';
 import ProfilePage from './views/Profile.jsx';
 
 /** Tiny hash router: "#/artist/coldplay" → { name: 'artist', arg: 'coldplay' } (works on static hosting and offline). */
@@ -48,7 +49,7 @@ const NAV = [
   ['artists', 'Artists', 'user', '#/artists'],
   ['library', 'Playlists', 'library', '#/library'],
   ['local', 'Device files', 'music', '#/local'],
-  ['videos', 'Upload file', 'video', '#/videos', 'desk-only'],   // on phones it lives behind an icon in Device files
+  ['downloads', 'Downloads', 'download', '#/downloads'],
 ];
 
 function useMedia(query) {
@@ -72,7 +73,7 @@ const isMobile = () => window.matchMedia(MOBILE_Q).matches;
 
 function Sidebar({ route, onNavigate, compact }) {
   const lib = useLibrary();
-  const section = { playlist: 'library', artist: 'artists', album: 'artists', ...(isMobile() ? { videos: 'local' } : {}) }[route.name] || route.name;
+  const section = { playlist: 'library', artist: 'artists', album: 'artists', videos: 'downloads' }[route.name] || route.name;
   return (
     <nav className={`sidebar ${compact ? 'compact' : ''}`} aria-label="Main">
       <a className="brand" href="#/"><img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width="28" height="28" /><span>Rune</span></a>
@@ -133,6 +134,7 @@ function View({ route }) {
     case 'playlist': return <PlaylistPage id={route.arg} />;
     case 'local': return <LocalPage />;
     case 'videos': return <VideosPage />;
+    case 'downloads': return <DownloadsPage />;
     case 'profile': return <ProfilePage />;
     default: return <Home />;
   }

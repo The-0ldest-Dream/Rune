@@ -728,12 +728,12 @@ button.video-thumb { width: 100%; }
 /* Verse / Duet backdrop: the cover, enlarged and blurred */
 .fs.aurora { background: #0b0b0b; }
 .fs-blur {
-  position: absolute; inset: -18%; z-index: 0; pointer-events: none; background-size: cover; background-position: center;
-  filter: blur(52px) saturate(1.55) brightness(.7); transform: scale(1.15); will-change: transform;
+  position: absolute; inset: -26%; z-index: 0; pointer-events: none; background-size: cover; background-position: center;
+  filter: blur(52px) saturate(1.55) brightness(.8); transform: scale(1.28); will-change: transform;
   animation: fs-fade .7s ease both, fs-drift 45s ease-in-out .7s infinite alternate;
 }
 @keyframes fs-fade { from { opacity: 0; } }
-@keyframes fs-drift { to { transform: scale(1.32) translate3d(-3%, 2%, 0); } }
+@keyframes fs-drift { to { transform: scale(1.42) translate3d(-3%, 2%, 0); } }
 [data-fx="reduced"] .fs-blur { animation: fs-fade .7s ease both; }
 .fs.aurora::after { background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,.05) 35%, rgba(0,0,0,.5)), rgba(0,0,0,.18); }
 
@@ -774,3 +774,64 @@ body.mini-body { margin: 0; background: #000; overflow: hidden; }
 .mini-controls .icon-btn { color: #fff; }
 .mini-controls .icon-btn.on { color: var(--accent); }
 .mini-empty { color: rgba(255,255,255,.7); }
+
+/* Device files search, inline cover actions */
+.device-search { margin: 12px 0; align-items: center; }
+.device-search .filter-input { flex: 1; max-width: 360px; }
+.cover-inline { margin-top: 8px; flex-wrap: wrap; gap: 8px; align-items: center; }
+.edit-cover { align-items: flex-start; }
+.edit-cover .cover-edit { display: flex; gap: 16px; align-items: center; }
+.edit-cover .cover-inline { flex-direction: column; align-items: flex-start; margin: 0; gap: 6px; }
+.edit-cover .cover-inline .btn { white-space: nowrap; padding: 6px 14px; }
+.edit-cover { flex-wrap: wrap; }
+.edit-cover .cover-edit.edit-thumb { width: auto; flex: 1 1 100%; }
+.edit-cover .cover-edit > .cover-zoom, .edit-cover .cover-edit > .cover-add { width: 110px; flex: none; }
+
+/* ---- full-screen backdrop: one treatment for Cover, Visualizer, Verse, Duet and the expanded panels ---- */
+.fs.has-backdrop { background: #0b0b0b; }
+.fs.has-backdrop::after { content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,.05) 35%, rgba(0,0,0,.5)), rgba(0,0,0,.24); }
+.fs.has-backdrop .fs-body, .fs.has-backdrop .fs-panel-body { z-index: 2; }
+.fs.has-backdrop .fs-head { z-index: 5; }
+.fs.has-backdrop .fs-panel-body { position: absolute; }
+
+/* ---- lyrics: one look for every song. Plain (unsynced) lyrics use the same type as synced ones; only the highlight differs ---- */
+.lyrics .ly-line { font-family: inherit; overflow-wrap: anywhere; }
+.lyrics.v-fs, .lyrics.v-fs.plain { text-align: left; }
+.lyrics.v-fs .ly-line, .lyrics.v-fs.plain .ly-line { font-size: clamp(22px, 3.8vh, 40px); font-weight: 800; line-height: 1.2; margin-bottom: .5em; }
+.lyrics.v-fs.plain .ly-line { opacity: .85; }
+.lyrics.v-card .ly-line, .lyrics.v-card.plain .ly-line { font-size: 18px; font-weight: 700; line-height: 1.28; margin-bottom: 10px; }
+.lyrics-card.expanded .lyrics.v-card .ly-line, .lyrics-card.expanded .lyrics.v-card.plain .ly-line { font-size: 22px; }
+.lyrics.v-card.plain .ly-line, .lyrics.v-fs.plain .ly-line { transform: none; }
+
+/* ---- Transparent Fullscreen Mode (Profile → Appearance): the full-screen view lets the app show through ---- */
+[data-fsglass="on"] .fs.has-backdrop { background: color-mix(in srgb, var(--c1) 30%, rgba(0,0,0,.55)); -webkit-backdrop-filter: blur(26px) saturate(1.2); backdrop-filter: blur(26px) saturate(1.2); }
+[data-fsglass="on"] .fs.has-backdrop .fs-blur, [data-fsglass="on"] .fs.has-backdrop .fs-aurora { opacity: .5; }
+[data-fsglass="on"] .fs.has-backdrop::after { background: rgba(0,0,0,.18); }
+
+/* mini player: seek + volume rows (the .vol rule is hidden below 800px, which a small window always is) */
+.mini { gap: 10px; }
+.mini-art { width: min(100%, 40vh); }
+.mini-seek { max-width: 100%; }
+.mini-vol { display: flex; align-items: center; gap: 6px; width: 70%; }
+.mini .vol { display: block; flex: 1; width: auto; margin-left: 0; }
+.mini .icon-btn { color: #fff; }
+
+/* lyrics translation control */
+.ly-wrap { position: relative; height: 100%; }
+.ly-tools { position: absolute; top: 0; right: 0; z-index: 6; }
+.ly-tools .icon-btn { background: rgba(0,0,0,.28); border-radius: 50%; }
+.lyrics-card .ly-tools { top: -2px; right: 2px; }
+.ly-pop { position: absolute; top: 40px; right: 0; width: min(310px, 86vw); background: var(--menu, #282828); color: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.5); font-size: 13px; text-align: left; display: flex; flex-direction: column; gap: 10px; --text: #fff; --muted: rgba(255,255,255,.72); }
+.ly-pop .seg { display: flex; gap: 4px; background: rgba(255,255,255,.08); border-radius: 999px; padding: 3px; }
+.ly-pop .seg button { flex: 1; border: 0; background: none; color: inherit; padding: 6px 10px; border-radius: 999px; font: inherit; font-weight: 600; cursor: pointer; }
+.ly-pop .seg button.on { background: #fff; color: #000; }
+.ly-pop .seg button:disabled { opacity: .45; cursor: default; }
+.ly-field { display: flex; flex-direction: column; gap: 4px; }
+.ly-field select, .ly-svc input { background: rgba(255,255,255,.1); border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px; color: #fff; font: inherit; width: 100%; box-sizing: border-box; }
+.ly-field select option { color: #000; }
+.ly-status { margin: 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ly-status.err { color: #ffb4a8; }
+.ly-pop p { margin: 0; }
+.ly-svc summary { cursor: pointer; font-weight: 600; margin-bottom: 6px; }
+.ly-svc .row { margin-top: 8px; }
+.sp-link { margin: 10px 0; } .sp-link summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; } .sp-link .row { gap: 8px; } .sp-link .filter-input { flex: 1; width: auto; }
