@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { usePlayer } from '../store/player.jsx';
 import Visualizer from './Visualizer.jsx';
+import FsBackdrop from './FsBackdrop.jsx';
 import { BeatGlow, useBeat } from './BeatGlow.jsx';
 import { LyricsPanel, VideoSurface } from './Panels.jsx';
 import { Cover, Icon, IconButton } from './ui.jsx';
@@ -52,10 +53,8 @@ export default function FullScreen({ onClose, winFull = false, onToggleWindow })
     : <Cover src={current.cover} seed={current.albumKey || current.id} label={current.title} className="fs-cover" />);
 
   return (
-    <section className={`fs ${aurora ? 'aurora' : ''} ${immersive ? 'immersive' : ''}`} role="dialog" aria-label="Full screen player">
-      {aurora && (current?.cover
-        ? <div key={current.cover} className="fs-blur" aria-hidden="true" style={{ backgroundImage: `url("${current.cover}")` }} />
-        : <div className="fs-aurora" aria-hidden="true"><i /><i /><i /><i /></div>)}
+    <section className={`fs has-backdrop ${aurora ? 'aurora' : ''} ${immersive ? 'immersive' : ''}`} role="dialog" aria-label="Full screen player">
+      <FsBackdrop />
       <header className="fs-head">
         <h2>{label || 'Now playing'}</h2>
         <div className="fs-actions">

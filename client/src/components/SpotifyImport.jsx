@@ -2,7 +2,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLibrary } from '../store/library.jsx';
-import { matchSpotifyTrack, parseSpotifyExport } from '../spotify.js';
+import { matchSpotifyTrack, parseSpotifyExport, parseSpotifyPlaylistLink } from '../spotify.js';
 import CoverFetchDialog from './CoverFetchDialog.jsx';
 import { Icon, IconButton } from './ui.jsx';
 
@@ -14,6 +14,16 @@ export default function SpotifyImport({ onClose }) {
   const [err, setErr] = useState('');
   const [result, setResult] = useState(null);
   const [covers, setCovers] = useState(false);
+  const [link, setLink] = useState('');
+  const [linkNote, setLinkNote] = useState(null);
+  // A link only identifies a playlist. Spotify's official API returns a playlist's tracks solely to its owner or collaborators
+  // (and needs a signed-in, registered app), so Rune can't turn someone else's shared link into a track list. Say so, don't fake it.
+  const checkLink = () => {
+    const r = parseSpotifyPlaylistLink(link);
+    setLinkNote(r.ok
+      ? { ok: true, text: 'That’s a valid playlist link, but Spotify only lets apps read a playlist’s songs for its owner or collaborators, so Rune can’t fetch the list from a link. Use your playlist file from the steps above — it keeps every song and the order.' }
+      : { ok: false, text: r.reason });
+  };
   const [busy, setBusy] = useState(false);
   const input = useRef(null);
   const real = useMemo(() => lib.tracks.filter((t) => !t.missing), [lib.tracks]);
@@ -45,6 +55,15 @@ export default function SpotifyImport({ onClose }) {
               <li><strong>Get your playlist file</strong> — either Spotify’s <em>Account → Privacy settings → Download your data</em> (choose “Account data”, then use <code>Playlist1.json</code> from the email) or export a playlist as CSV with a free tool such as Exportify.</li>
               <li><strong>Choose the file here.</strong></li>
             </ol>
+            <details className="sp-link">
+              <summary>Have a share link instead?</summary>
+              <div className="row">
+                <input type="url" className="filter-input" value={link} onChange={(e) => { setLink(e.target.value); setLinkNote(null); }} placeholder="https://open.spotify.com/playlist/…" aria-label="Spotify playlist link"
+                  onKeyDown={(e) => e.key === 'Enter' && checkLink()} />
+                <button type="button" className="btn ghost" onClick={checkLink}>Check link</button>
+              </div>
+              {linkNote && <p className={linkNote.ok ? 'muted small' : 'form-error'} role={linkNote.ok ? 'status' : 'alert'}>{linkNote.text}</p>}
+            </details>
             {err && <p className="form-error" role="alert">{err}</p>}
             <div className="row end"><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn" onClick={() => input.current.click()}><Icon name="upload" size={16} /> Choose file</button></div>
             <input ref={input} type="file" accept=".json,.csv,text/csv,application/json,text/plain" hidden onChange={(e) => { const f = e.target.files[0]; e.target.value = ''; if (f) onFile(f); }} />

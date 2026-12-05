@@ -1,5 +1,6 @@
 import React from 'react';
 import { usePlayer, usePlayerTime } from '../store/player.jsx';
+import { miniPlayerAvailable } from './MiniPlayer.jsx';
 import { AddToPlaylist, Cover, Icon, IconButton, LikeButton, fmtTime } from './ui.jsx';
 
 const pct = (v, max) => `${max ? Math.min(100, (v / max) * 100) : 0}%`;
@@ -53,7 +54,7 @@ export default function PlayerBar({ panel, setPanel, onFull, full, fullSection =
       </div>
 
       <div className="pb-right">
-        {onMini && <IconButton icon="pip" label="Mini player window" active={miniOpen} onClick={onMini} />}
+        {onMini && miniPlayerAvailable() && <IconButton icon="pip" label="Mini player window" active={miniOpen} onClick={onMini} />}
         <IconButton icon="timer" label="Playback: speed, sleep timer, crossfade" active={isOn('play') || p.sleep.mode !== 'off' || p.rate !== 1} onClick={() => choose('play')} />
         <IconButton icon="eq" label="Equalizer" active={isOn('eq')} onClick={() => choose('eq')} />
         <IconButton icon="queue" label="Queue" active={isOn('queue')} onClick={() => choose('queue')} />

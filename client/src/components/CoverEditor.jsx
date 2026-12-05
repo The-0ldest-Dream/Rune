@@ -92,7 +92,7 @@ function ExtractDialog({ candidates, onPick, onCancel }) {
  * @param candidates songs (with `.art`) that can be extracted from
  * @param onSave(blob) / onRemove() / extract(song) → onExtract(song)
  */
-export function CoverEditor({ src, label = '', seed = '', round = false, className = '', candidates = [], onSave, onRemove, onExtract, cropTitle }) {
+export function CoverEditor({ src, label = '', seed = '', round = false, className = '', candidates = [], onSave, onRemove, onExtract, cropTitle, inline = false, extra = null }) {
   const [menu, setMenu] = useState(false);
   const [file, setFile] = useState(null);
   const [extract, setExtract] = useState(false);
@@ -128,6 +128,14 @@ export function CoverEditor({ src, label = '', seed = '', round = false, classNa
           <button type="button" role="menuitem" disabled={!withArt.length} onClick={() => { setMenu(false); setExtract(true); }}>
             Extract from a song{withArt.length ? '' : ' (no art found)'}
           </button>
+        </div>
+      )}
+      {inline && (
+        <div className="cover-inline row">
+          <button type="button" className="btn ghost" onClick={pick}>{src ? 'Change image' : 'Choose image'}</button>
+          <button type="button" className="btn ghost" disabled={!withArt.length} onClick={() => setExtract(true)}>From a song</button>
+          {extra}
+          {src && <button type="button" className="link-btn danger" onClick={onRemove}>Remove</button>}
         </div>
       )}
       <input ref={input} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files[0]; e.target.value = ''; if (f) setFile(f); }} />

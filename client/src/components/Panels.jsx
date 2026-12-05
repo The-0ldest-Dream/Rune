@@ -6,6 +6,7 @@ import { EQ_LABELS, PRESETS } from '../audio/engine.js';
 import { chainDb, logFreqs } from '../audio/eqMath.js';
 import { activeLine, hasLyrics, lineProgress, parseLrc } from '../lyrics.js';
 import { BeatGlow, useBeat } from './BeatGlow.jsx';
+import { TranslateControl, useLyricTranslation } from './LyricTranslate.jsx';
 import TransitionEditor from './TransitionEditor.jsx';
 import Visualizer from './Visualizer.jsx';
 import { ArtistLinks, Cover, Icon, IconButton, LikeButton, albumHref, fmtTime } from './ui.jsx';
@@ -163,6 +164,8 @@ function LyricsBody({ lyr, variant = 'panel' }) {
   const parsed = useMemo(() => (state.rec ? parseLrc(state.rec.raw) : null), [state.rec]);
   const active = parsed?.synced ? activeLine(parsed.lines, time + 0.2) : -1;
   const small = variant === 'card';
+  const tr = useLyricTranslation(current?.id, state.rec, parsed);
+  const english = tr.st.mode === 'en' && tr.st.lines;
 
   useEffect(() => {
     const el0 = box.current;
@@ -195,20 +198,24 @@ function LyricsBody({ lyr, variant = 'panel' }) {
       : <p className="muted small">Turn on online lyrics in Profile, or put a .lrc file with the same name next to the song.</p>);
   }
   return (
-    <div className={`lyrics v-${variant} ${parsed.synced ? 'synced' : 'plain'}`} ref={box}
-      onWheel={() => { manual.current = Date.now(); }} onTouchMove={() => { manual.current = Date.now(); }}>
-      {parsed.lines.map((l, i) => {
-        const on = i === active;
-        const dist = Math.abs(i - active);
-        const style = parsed.synced && active >= 0 ? { '--d': dist, ...(on ? { '--sweep': lineProgress(parsed.lines, i, time).toFixed(3) } : null) } : undefined;
-        return (
-          <p key={i} data-i={i} data-d={style ? Math.min(4, dist) : undefined} style={style} className={`ly-line ${on ? 'active' : ''} ${!l.text ? 'gap' : ''}`}
-            onClick={parsed.synced ? () => { manual.current = 0; seek(l.t); } : undefined}>
-            <span className="ly-text">{l.text || '\u00a0'}</span>
-          </p>
-        );
-      })}
-      <p className="ly-source">Lyrics {SOURCES[state.rec.source] || ''}{parsed.synced ? ' · synced' : ''}</p>
+    <div className="ly-wrap">
+      <TranslateControl tr={tr} />
+      <div className={`lyrics v-${variant} ${parsed.synced ? 'synced' : 'plain'}`} ref={box}
+        onWheel={() => { manual.current = Date.now(); }} onTouchMove={() => { manual.current = Date.now(); }}>
+        {parsed.lines.map((l, i) => {
+          const on = i === active;
+          const dist = Math.abs(i - active);
+          const style = parsed.synced && active >= 0 ? { '--d': dist, ...(on ? { '--sweep': lineProgress(parsed.lines, i, time).toFixed(3) } : null) } : undefined;
+          const text = english ? (tr.st.lines[i] || l.text) : l.text;
+          return (
+            <p key={i} data-i={i} data-d={style ? Math.min(4, dist) : undefined} style={style} className={`ly-line ${on ? 'active' : ''} ${!l.text ? 'gap' : ''}`}
+              onClick={parsed.synced ? () => { manual.current = 0; seek(l.t); } : undefined}>
+              <span className="ly-text">{text || '\u00a0'}</span>
+            </p>
+          );
+        })}
+        <p className="ly-source">Lyrics {SOURCES[state.rec.source] || ''}{parsed.synced ? ' · synced' : ''}{english ? ' · translated to English' : ''}</p>
+      </div>
     </div>
   );
 }

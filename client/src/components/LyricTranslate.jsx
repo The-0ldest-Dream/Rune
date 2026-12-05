@@ -1,0 +1,106 @@
+// Translate-to-English control for the lyrics views. The original lyrics are never touched: translations live in memory
+// next to them (per song, this session) and the view just chooses which text to show. Nothing is requested until the user asks.
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { SOURCE_LANGS, browserProvider, parseServiceUrl, resolveSource, serviceProvider, translateLines } from '../translate.js';
+import { Icon, IconButton } from './ui.jsx';
+
+const URL_KEY = 'rune.translateUrl', SRC_KEY = 'rune.translateSrc';
+const store = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch { /* storage blocked */ } };
+const read = (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
+const cache = new Map();
+const hash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return h; };
+const langName = (c) => SOURCE_LANGS.find((l) => l[0] === c)?.[1] || c;
+
+export function useLyricTranslation(trackId, rec, parsed) {
+  const [st, setSt] = useState({ mode: 'orig', status: 'idle', lines: null, progress: 0, error: '' });
+  const [source, setSourceState] = useState(() => read(SRC_KEY) || 'auto');
+  const [svc, setSvcState] = useState(() => read(URL_KEY));
+  const ac = useRef(null);
+  const key = rec ? `${trackId}|${hash(String(rec.raw))}` : '';
+  const provider = useMemo(() => (svc ? serviceProvider(svc) : browserProvider()), [svc]);
+
+  // A different song (or different lyrics) starts again from the original text.
+  useEffect(() => { ac.current?.abort(); setSt({ mode: 'orig', status: 'idle', lines: null, progress: 0, error: '' }); return () => ac.current?.abort(); }, [key]);
+
+  const run = async () => {
+    if (!parsed || !provider) return;
+    const ck = `${key}|${source}|${svc || 'browser'}`;
+    if (cache.has(ck)) { setSt({ mode: 'en', status: 'ready', lines: cache.get(ck), progress: 1, error: '' }); return; }
+    ac.current?.abort();
+    const c = (ac.current = new AbortController());
+    setSt({ mode: 'orig', status: 'working', lines: null, progress: 0, error: '' });
+    try {
+      const texts = parsed.lines.map((l) => l.text);
+      const src = await resolveSource(source, texts, provider);
+      if (provider.name === 'browser') {
+        if (src === 'auto') throw new Error('Rune couldn’t tell the song’s language. Choose it in “Song language”.');
+        const a = await provider.available(src);
+        if (a === 'unavailable') throw new Error(`This browser can’t translate ${langName(src)} to English on this device.`);
+      }
+      const lines = await translateLines(texts, provider, { source: src, signal: c.signal, onProgress: (p) => !c.signal.aborted && setSt((s) => ({ ...s, progress: p })) });
+      if (c.signal.aborted) return;
+      cache.set(ck, lines);
+      setSt({ mode: 'en', status: 'ready', lines, progress: 1, error: '' });
+    } catch (e) {
+      if (e?.name === 'AbortError' || c.signal.aborted) return;
+      setSt({ mode: 'orig', status: 'error', lines: null, progress: 0, error: e?.message || 'Couldn’t translate these lyrics.' });
+    }
+  };
+  const setMode = (m) => { if (m === 'orig') setSt((s) => ({ ...s, mode: 'orig' })); else if (st.lines) setSt((s) => ({ ...s, mode: 'en' })); else run(); };
+  const setSource = (v) => { setSourceState(v); store(SRC_KEY, v === 'auto' ? '' : v); setSt((s) => ({ mode: 'orig', status: 'idle', lines: null, progress: 0, error: '' })); };
+  const setService = (url) => { setSvcState(url); store(URL_KEY, url); setSt({ mode: 'orig', status: 'idle', lines: null, progress: 0, error: '' }); };
+  return { st, source, setSource, svc, setService, provider, setMode, run };
+}
+
+export function TranslateControl({ tr }) {
+  const [open, setOpen] = useState(false);
+  const [url, setUrl] = useState(tr.svc);
+  const [urlErr, setUrlErr] = useState('');
+  const box = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = (e) => { if (!box.current?.contains(e.target)) setOpen(false); };
+    const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); } };
+    document.addEventListener('mousedown', close); document.addEventListener('keydown', esc, true);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc, true); };
+  }, [open]);
+  const { st, provider } = tr;
+  const host = (() => { try { return new URL(tr.svc).host; } catch { return ''; } })();
+  const saveUrl = () => {
+    if (!url.trim()) { tr.setService(''); setUrlErr(''); return; }
+    const r = parseServiceUrl(url);
+    if (!r.ok) { setUrlErr(r.reason); return; }
+    setUrlErr(''); setUrl(r.url); tr.setService(r.url);
+  };
+  return (
+    <div className="ly-tools" ref={box}>
+      <IconButton icon="translate" size={18} label="Translate lyrics to English" active={st.mode === 'en' || open} onClick={() => setOpen(!open)} />
+      {open && (
+        <div className="ly-pop" role="dialog" aria-label="Translate lyrics">
+          <div className="seg" role="group" aria-label="Lyrics language">
+            <button type="button" className={st.mode === 'orig' ? 'on' : ''} onClick={() => tr.setMode('orig')}>Original</button>
+            <button type="button" className={st.mode === 'en' ? 'on' : ''} disabled={!provider || st.status === 'working'} onClick={() => tr.setMode('en')}>English</button>
+          </div>
+          <label className="ly-field"><span>Song language</span>
+            <select value={tr.source} onChange={(e) => tr.setSource(e.target.value)}>{SOURCE_LANGS.map(([c, n]) => <option key={c} value={c}>{c === 'auto' ? 'Detect automatically' : n}</option>)}</select>
+          </label>
+          {st.status === 'working' && <p className="ly-status" role="status"><span className="spinner" /> Translating… {Math.round(st.progress * 100)}%</p>}
+          {st.status === 'error' && <p className="ly-status err" role="alert">{st.error} <button type="button" className="link-btn" onClick={tr.run}>Try again</button></p>}
+          {st.status === 'ready' && st.mode === 'en' && <p className="ly-status">Showing the English translation. The original is kept.</p>}
+          <p className="muted small">
+            {!provider ? 'This browser can’t translate on-device. Add a translation service below to use this feature here.'
+              : tr.svc ? `The lyric text (not the song’s title or artist) is sent to ${host} to be translated.`
+              : 'Translated on this device — the lyrics are not sent anywhere. The first use may download a small language model.'}
+          </p>
+          <details className="ly-svc" open={!provider}>
+            <summary>Use a translation service</summary>
+            <p className="muted small">Optional. Enter the address of a LibreTranslate-compatible service you run (or a small proxy that holds your own DeepL/Google key). Rune never stores an API key.</p>
+            <input type="url" value={url} placeholder="https://translate.example.com" aria-label="Translation service address" onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && saveUrl()} />
+            {urlErr && <p className="form-error" role="alert">{urlErr}</p>}
+            <div className="row"><button type="button" className="btn ghost" onClick={saveUrl}>{tr.svc && !url.trim() ? 'Remove' : 'Save'}</button>{tr.svc && <button type="button" className="link-btn danger" onClick={() => { setUrl(''); tr.setService(''); setUrlErr(''); }}>Remove service</button>}</div>
+          </details>
+        </div>
+      )}
+    </div>
+  );
+}
