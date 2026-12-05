@@ -138,3 +138,14 @@ Rune is an independent project and isn't affiliated with any streaming service.
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+## Lyrics translation (optional)
+
+The translate button in the lyrics views translates lyrics to English only when you press it. Original lyrics are never changed.
+
+- **On this device** (desktop Chrome / Edge 138+): uses the browser's built-in Translator. Nothing is sent anywhere; the first use may download a small language model. Not available on mobile, Firefox, Safari or the current Windows app.
+- **Your own service**: enter the address of a LibreTranslate-compatible server (`POST /translate` with `{q:[…], source, target:"en", format:"text"}` → `{translatedText:[…]}`). Only the lyric text and language codes are sent, never the title or artist. Rune stores no API key. To use DeepL, Google or Azure you must host a small proxy that holds the key and speaks this protocol (DeepL blocks direct browser calls).
+
+## Spotify playlists
+
+Import uses the playlist file from Spotify's data export. A pasted share link can be recognised but not imported: Spotify's official API only returns a playlist's songs to its owner or collaborators.
