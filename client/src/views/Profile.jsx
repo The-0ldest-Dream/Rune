@@ -4,7 +4,7 @@ import { useLibrary } from '../store/library.jsx';
 import { usePlayer } from '../store/player.jsx';
 import { fmtListened } from '../util.js';
 import { lastDays, perMonth, summarize, yearKeys } from '../recap.js';
-import { getReduceFx, setReduceFx } from '../effects.js';
+import { getGlass, getReduceFx, glassSupported, setGlass, setReduceFx } from '../effects.js';
 import { DEFAULT_CUSTOM, THEMES, buildVars, getTheme, setTheme, subscribeTheme } from '../themes.js';
 import { CoverEditor } from '../components/CoverEditor.jsx';
 import { Icon, IconButton, Status } from '../components/ui.jsx';
@@ -271,6 +271,10 @@ export default function ProfilePage() {
         <label className="switch fx-switch">
           <input type="checkbox" defaultChecked={getReduceFx()} onChange={(e) => setReduceFx(e.target.checked)} />
           <span>Reduce effects <span className="muted">(no beat glow, blur or page transitions)</span></span>
+        </label>
+        <label className="switch fx-switch">
+          <input type="checkbox" defaultChecked={getGlass()} disabled={!glassSupported()} onChange={(e) => setGlass(e.target.checked)} />
+          <span>Transparent fullscreen mode <span className="muted">{glassSupported() ? '(the full-screen player lets the app show through)' : '(not supported by this browser)'}</span></span>
         </label>
       </section>
 

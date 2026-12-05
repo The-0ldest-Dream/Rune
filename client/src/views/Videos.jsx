@@ -6,7 +6,7 @@ import { Cover, Eq, Icon, Status, fmtTime } from '../components/ui.jsx';
 
 const mb = (n) => (n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`);
 
-export default function VideosPage() {
+export function VideoLibrary({ embedded = false }) {
   const lib = useLibrary();
   const { playQueue, current, playing } = usePlayer();
   const input = useRef(null);
@@ -15,7 +15,7 @@ export default function VideosPage() {
   return (
     <>
       <div className="section-head">
-        <h1>Upload file</h1>
+        {embedded ? <h2>Music videos</h2> : <h1>Upload file</h1>}
         {lib.videoTracks.length > 0 && <button className="btn" onClick={() => playQueue(lib.videoTracks, 0, 'Music videos')}><Icon name="play" size={16} /> Play all</button>}
       </div>
       <p className="muted">Add music videos from your device. They’re stored in this browser and play in the same player as your songs — the picture appears where the cover would.</p>
@@ -56,3 +56,5 @@ export default function VideosPage() {
     </>
   );
 }
+
+export default function VideosPage() { return <VideoLibrary />; }

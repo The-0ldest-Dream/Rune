@@ -1,5 +1,5 @@
 // Playlists and the device song library.
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { useLibrary } from '../store/library.jsx';
 import { usePlayer } from '../store/player.jsx';
 import { KindCover } from '../components/EditDialog.jsx';
@@ -108,6 +108,11 @@ export function LocalPage() {
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState(new Set());
   const [covers, setCovers] = useState(null);
+  const [q, setQ] = useState('');          // Device files search: separate from the top-bar library search
+  const needle = q.trim().toLowerCase();
+  const shown = useMemo(() => (needle
+    ? lib.tracks.filter((t) => [t.title, t.artist, t.album, t.fileName].some((v) => String(v || '').toLowerCase().includes(needle)))
+    : lib.tracks), [lib.tracks, needle]);
 
   const unknown = lib.tracks.filter((t) => !t.artistKey);
   const toggle = (id) => setSelected((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
@@ -122,7 +127,7 @@ export function LocalPage() {
           <a className="icon-btn mobile-only" href="#/videos" aria-label="Upload music videos" title="Upload music videos"><Icon name="video" size={22} /></a>
           {lib.duplicateCount > 0 && !selecting && <button className="btn ghost" onClick={async () => { const n = await lib.mergeDuplicates(); lib.toast(`Merged ${n} duplicate ${n === 1 ? 'song' : 'songs'}.`); }}>Remove {lib.duplicateCount} duplicate{lib.duplicateCount === 1 ? '' : 's'}</button>}
           {lib.tracks.length > 0 && !selecting && <button className="btn ghost" onClick={() => setSelecting(true)}>Select</button>}
-          {lib.tracks.length > 0 && !selecting && <button className="btn" onClick={() => playQueue(lib.tracks, 0, 'Device files')}><Icon name="play" size={16} /> Play all</button>}
+          {lib.tracks.length > 0 && !selecting && <button className="btn" onClick={() => playQueue(shown, 0, 'Device files')}><Icon name="play" size={16} /> Play all</button>}
         </div>
       </div>
 
@@ -173,7 +178,7 @@ export function LocalPage() {
       {selecting && (
         <div className="selbar" role="toolbar" aria-label="Selection">
           <strong>{ids.length} selected</strong>
-          <button className="btn ghost" onClick={() => setSelected(new Set(lib.tracks.map((t) => t.id)))}>Select all</button>
+          <button className="btn ghost" onClick={() => setSelected(new Set(shown.map((t) => t.id)))}>Select all</button>
           <button className="btn" disabled={!ids.length} onClick={() => { lib.openEdit(ids); stop(); }}><Icon name="edit" size={16} /> Edit info</button>
           <button className="btn ghost" disabled={!ids.length} onClick={() => setCovers(ids)}><Icon name="image" size={16} /> Find covers online</button>
           <button className="btn ghost danger" disabled={!ids.length}
@@ -184,9 +189,18 @@ export function LocalPage() {
         </div>
       )}
 
+      {(
+        <div className="row device-search">
+          <input className="filter-input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search device files" aria-label="Search device files"
+            onKeyDown={(e) => { if (e.key === 'Escape') setQ(''); }} />
+          {q && <button className="btn ghost" onClick={() => setQ('')}>Clear</button>}
+          {needle && <span className="muted small">{shown.length} of {lib.tracks.length}</span>}
+        </div>
+      )}
+
       {covers && <CoverFetchDialog ids={covers} onClose={() => setCovers(null)} />}
-      <TrackList tracks={lib.tracks} label="Device files" selectable={selecting} selected={selected} onToggle={toggle}
-        onRemove={(i) => lib.removeFile(lib.tracks[i].id)} removeLabel="Remove from library" emptyText="No songs yet — add some above." />
+      <TrackList tracks={shown} label="Device files" selectable={selecting} selected={selected} onToggle={toggle}
+        onRemove={(i) => lib.removeFile(shown[i].id)} removeLabel="Remove from library" emptyText={needle ? 'No device files match your search.' : 'No songs yet — add some above.'} />
     </>
   );
 }
