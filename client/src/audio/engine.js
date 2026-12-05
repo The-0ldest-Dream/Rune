@@ -57,6 +57,13 @@ export class AudioEngine {
       // Instead the gain stage below lowers the level by exactly the amount the EQ boosts at its loudest frequency.
       const chain = [this.input, ...this.tone, ...this.bands, this.pre, this.analyser, c.destination];
       chain.reduce((a, b) => (a.connect(b), b));
+      // A second, finer analyser just for the visualiser (the beat glow keeps using the small one above). Nothing is connected after it.
+      this.vizAnalyser = c.createAnalyser();
+      this.vizAnalyser.fftSize = 2048;
+      this.vizAnalyser.smoothingTimeConstant = 0;     // the visualiser does its own smoothing
+      this.vizAnalyser.minDecibels = -100;
+      this.vizAnalyser.maxDecibels = -10;
+      this.pre.connect(this.vizAnalyser);
       this.apply();
     }
     if (this.ctx.state === 'suspended') this.ctx.resume();
