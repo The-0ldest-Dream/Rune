@@ -100,13 +100,35 @@ function Sidebar({ route, onNavigate, compact }) {
   );
 }
 
+/** Keyboard shortcuts (Space is handled in Shell): ← → seek 5 s, Shift+← → previous/next, ↑ ↓ volume, M mute. Ignored while typing or when a button/dialog has focus. */
+function useShortcuts() {
+  const p = usePlayer();
+  const ref = useRef(p); ref.current = p;
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target;
+      if (t?.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON|A|SUMMARY)$/.test(t?.tagName || '') || t?.closest?.('[role=dialog], [role=slider], [role=menu]')) return;
+      const c = ref.current;
+      if (!c.current) return;
+      const k = e.key;
+      if (k === 'ArrowRight') (e.shiftKey ? c.next() : c.seekBy(5));
+      else if (k === 'ArrowLeft') (e.shiftKey ? c.prev() : c.seekBy(-5));
+      else if (k === 'ArrowUp') c.setVolume(Math.min(1, (c.muted ? 0 : c.volume) + 0.05));
+      else if (k === 'ArrowDown') c.setVolume(Math.max(0, c.volume - 0.05));
+      else if (k === 'm' || k === 'M') c.toggleMute();
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+}
+
 function TopBar({ route }) {
   const lib = useLibrary();
-  const { shuffleAll } = usePlayer();
-  const playable = lib.tracks.filter((t) => !t.missing);
   return (
     <header className="topbar">
-      <IconButton icon="shuffle" size={20} className="topbar-shuffle" label="Shuffle all songs" disabled={!playable.length} onClick={() => shuffleAll(playable, 'Shuffle all')} />
       <SearchBox route={route} />
       <a className="profile-link" href="#/profile" aria-label="Profile" title={lib.profile.name || 'Profile'}>
         <Avatar url={lib.avatarUrl} name={lib.profile.name} size={40} />
@@ -160,6 +182,7 @@ function useBackdrop(current) {
 function Shell() {
   const route = useRoute();
   const { toggle, current } = usePlayer();
+  useShortcuts();
   const wide = useMedia('(min-width: 1101px)');
   const [panel, setPanel] = useState({ open: window.innerWidth > 1100, tab: 'now' });
   const [fullSection, setFullSection] = useState(null);   // which panel is expanded: 'now' | 'queue' | 'eq' | 'play'

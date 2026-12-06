@@ -293,6 +293,7 @@ export function PlayerProvider({ children }) {
   const next = useCallback(() => advance(1), [advance]);
   const prev = useCallback(() => { const el = active(); if (el.currentTime > 3) el.currentTime = 0; else advance(-1); }, [advance]); // eslint-disable-line react-hooks/exhaustive-deps
   const seek = useCallback((t) => { active().currentTime = t; setTime(t); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const seekBy = useCallback((d) => { const a = active(); const dur = a.duration || 0; seek(Math.max(0, Math.min(dur || Infinity, a.currentTime + d))); }, [seek]); // eslint-disable-line react-hooks/exhaustive-deps
   const setVolume = (v) => { setVolumeState(v); if (v > 0) setMuted(false); };
 
   const playQueue = useCallback((all, start = 0, label = '') => {
@@ -452,7 +453,7 @@ export function PlayerProvider({ children }) {
 
   const value = useMemo(() => ({
     engine, current, queue, index: st.index, label: st.label, playing, loading, volume, muted, shuffle, repeat,
-    media: els[0], registerSurface, toggle, pause: pauseAll, next, prev, seek, setVolume, toggleMute: () => setMuted((m) => !m), toggleShuffle, cycleRepeat,
+    media: els[0], registerSurface, toggle, pause: pauseAll, next, prev, seek, seekBy, setVolume, toggleMute: () => setMuted((m) => !m), toggleShuffle, cycleRepeat,
     playQueue, playIndex, addToQueue, playNext, removeFromQueue, moveInQueue, clearQueue, shuffleAll,
     rate, setRate, xfade, setXfade, xfadeAdv, setXfadeAdv, gapless, setGapless, sleep, setSleep,
   }), [engine, current, queue, st, playing, loading, volume, muted, shuffle, repeat, rate, xfade, xfadeAdv, gapless, sleep]);

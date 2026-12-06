@@ -284,6 +284,17 @@ export function LibraryProvider({ children }) {
     return added;
   }, [putRecord, refresh, saveLyrics, attachLrc, toast]);
 
+  /** Fills a faded placeholder (a song known from a backup) with a real audio file. Its title, artist, cover, playlists and stats stay as they were. */
+  const fulfillMissing = useCallback(async (id, file) => {
+    const ghost = recMap.current.get(id);
+    if (!ghost || ghost.kind !== 'ghost') return false;
+    const { duration } = await probeMedia(file, 'audio');
+    if (!(duration > 0)) return false;                                           // not a playable audio file
+    await putRecord({ ...ghost, kind: 'local', blob: file, fileName: file.name, size: file.size, fp: fpOf(file.name, file.size), duration }, false);
+    refresh();
+    return true;
+  }, [putRecord, refresh]);
+
   // ---- linked music folders: new files in them are added automatically (Chrome / Edge on desktop) ----
   const supportsFolders = typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function';
   const setFolderState = (id, patch) => { foldersRef.current = foldersRef.current.map((f) => (f.id === id ? { ...f, ...patch } : f)); setFolders(foldersRef.current); };
@@ -715,7 +726,7 @@ export function LibraryProvider({ children }) {
     ready, tracks, byId, videos, videoTracks, videoById, playlists, likedSet, searchPlays, recordSearchPlay, forgetSearchPlay, clearSearchPlays, artists: groups.artists, albums: groups.albums, artistByKey: groups.artistByKey, albumByKey: groups.albumByKey,
     profile, avatarUrl, stats, notice, setNotice, toast, editing,
     openEdit: (ids, init = {}) => setEditing({ ids, init }), closeEdit: () => setEditing(null),
-    addFiles, addVideos, removeFile: removeRecord, removeVideo: removeRecord, renameVideo, updateTracks, resolveSrc, videoBlob, fileBlob,
+    addFiles, fulfillMissing, addVideos, removeFile: removeRecord, removeVideo: removeRecord, renameVideo, updateTracks, resolveSrc, videoBlob, fileBlob,
     setCoverBlob, removeCover, artBlob, setAvatar, exportData, importData, songBytes: () => audioBytes(Array.from(recMap.current.values())),
     createPlaylist, renamePlaylist, deletePlaylist, addToPlaylist, removeFromPlaylist, removeTrackFromPlaylist, toggleLike, isLiked: (id) => likedSet.has(id),
     saveProfile, beginListen, recordListen, resetStats, deleteEverything,

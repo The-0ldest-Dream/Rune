@@ -160,3 +160,15 @@ The Downloads page searches YouTube and saves the **audio** of a video as a norm
 ## Backup
 
 Profile → Backup has two exports: **Export profile** (small, no songs) and **Export profile with songs** (also contains the audio files and lyrics, so a new device gets everything). Songs you add are copied into Rune's own storage, so deleting the original file doesn't remove them; Rune also asks the browser to keep that storage.
+
+## Download missing songs (Windows app)
+
+When a backup brings in songs that aren't on the device, Device files shows how many and offers **Download missing songs**. Rune looks each one up on YouTube (the song's name up to its first comma, plus its first artist), shows the best match for review, and downloads **only the matches you tick one by one**, after you give a reason you're allowed to. It checks 25 songs at a time (each lookup uses 100 of the 10,000 free daily YouTube API units). Downloaded files fill the existing entry, so playlists, covers and stats stay linked. Bulk "download everything" without per-song review is deliberately not offered (see the project's legal notes).
+
+## Keyboard shortcuts
+
+Space play/pause · ← → seek 5 s · Shift+← / Shift+→ previous / next · ↑ ↓ volume · M mute. Ignored while typing or when a button or dialog has focus.
+
+## Transparent fullscreen mode
+
+Profile → Appearance. In the expanded player the controls at the bottom turn transparent (slightly tinted so they stay readable) and the cover backdrop continues underneath. Turn it off to get the solid bar back.

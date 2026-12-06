@@ -717,8 +717,6 @@ button.video-thumb { width: 100%; }
 @media (max-width: 800px) { .fs-verse { width: 100%; } .fs-duet { grid-template-columns: 1fr; } .fs-duet-art { display: none; } }
 
 /* shuffle button to the left of the search bar */
-.topbar-shuffle { width: 40px; height: 40px; flex: none; justify-content: center; background: var(--elev); border-radius: 50%; color: var(--text); }
-.topbar-shuffle:hover:not(:disabled) { background: var(--hover); color: var(--accent); }
 
 /* ======================= v12: full-screen fixes ======================= */
 /* The header must sit above the body or its buttons can't be clicked; the lyrics need a fixed-height row to scroll in. */
@@ -728,12 +726,12 @@ button.video-thumb { width: 100%; }
 /* Verse / Duet backdrop: the cover, enlarged and blurred */
 .fs.aurora { background: #0b0b0b; }
 .fs-blur {
-  position: absolute; inset: -26%; z-index: 0; pointer-events: none; background-size: cover; background-position: center;
-  filter: blur(52px) saturate(1.55) brightness(.8); transform: scale(1.28); will-change: transform;
+  position: absolute; inset: -20%; z-index: 0; pointer-events: none; background-size: cover; background-position: center;
+  filter: blur(46px) saturate(1.5) brightness(.76); transform: scale(1.17); will-change: transform;
   animation: fs-fade .7s ease both, fs-drift 45s ease-in-out .7s infinite alternate;
 }
 @keyframes fs-fade { from { opacity: 0; } }
-@keyframes fs-drift { to { transform: scale(1.42) translate3d(-3%, 2%, 0); } }
+@keyframes fs-drift { to { transform: scale(1.3) translate3d(-3%, 2%, 0); } }
 [data-fx="reduced"] .fs-blur { animation: fs-fade .7s ease both; }
 .fs.aurora::after { background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,.05) 35%, rgba(0,0,0,.5)), rgba(0,0,0,.18); }
 
@@ -789,7 +787,7 @@ body.mini-body { margin: 0; background: #000; overflow: hidden; }
 
 /* ---- full-screen backdrop: one treatment for Cover, Visualizer, Verse, Duet and the expanded panels ---- */
 .fs.has-backdrop { background: #0b0b0b; }
-.fs.has-backdrop::after { content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,.05) 35%, rgba(0,0,0,.5)), rgba(0,0,0,.24); }
+.fs.has-backdrop::after { content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,.05) 35%, rgba(0,0,0,.5)), rgba(0,0,0,.18); }
 .fs.has-backdrop .fs-body, .fs.has-backdrop .fs-panel-body { z-index: 2; }
 .fs.has-backdrop .fs-head { z-index: 5; }
 .fs.has-backdrop .fs-panel-body { position: absolute; }
@@ -803,11 +801,6 @@ body.mini-body { margin: 0; background: #000; overflow: hidden; }
 .lyrics-card.expanded .lyrics.v-card .ly-line, .lyrics-card.expanded .lyrics.v-card.plain .ly-line { font-size: 22px; }
 .lyrics.v-card.plain .ly-line, .lyrics.v-fs.plain .ly-line { transform: none; }
 
-/* ---- Transparent Fullscreen Mode (Profile → Appearance): the expanded player is see-through, so the app shows behind it ---- */
-[data-fsglass="on"] .fs.has-backdrop { background: rgba(8,8,8,.3); -webkit-backdrop-filter: blur(7px) saturate(1.3); backdrop-filter: blur(7px) saturate(1.3); }
-[data-fsglass="on"] .fs.has-backdrop .fs-blur, [data-fsglass="on"] .fs.has-backdrop .fs-aurora { opacity: .28; }
-[data-fsglass="on"] .fs.has-backdrop::after { background: rgba(0,0,0,.12); }
-[data-fsglass="on"] .fs.has-backdrop .lyrics, [data-fsglass="on"] .fs.has-backdrop .fs-head h2 { text-shadow: 0 1px 14px rgba(0,0,0,.85), 0 0 3px rgba(0,0,0,.6); }
 
 /* mini player: seek + volume rows (the .vol rule is hidden below 800px, which a small window always is) */
 .mini { gap: 10px; }
@@ -836,14 +829,15 @@ body.mini-body { margin: 0; background: #000; overflow: hidden; }
 .ly-svc summary { cursor: pointer; font-weight: 600; margin-bottom: 6px; }
 .ly-svc .row { margin-top: 8px; }
 
-/* ---- expanded player: the player bar turns transparent and the cover backdrop continues underneath it ---- */
-.app.has-fs .playerbar { position: relative; z-index: 46; background: transparent !important; --text: #fff; --muted: rgba(255,255,255,.72); --track: rgba(255,255,255,.3); --line: rgba(255,255,255,.2); --elev: rgba(255,255,255,.09); --hover: rgba(255,255,255,.16); color: #fff; }
-.app.has-fs .fs:not(.immersive) { bottom: 8px; }
-.app.has-fs .fs:not(.immersive) .fs-body { bottom: calc(var(--bar-real, var(--bar-h)) + 8px); }
+/* ---- Transparent fullscreen mode (Profile): in the expanded player only the controls at the bottom turn transparent (slightly tinted
+   so they stay readable) and the cover backdrop continues underneath them. The cover backdrop itself is unchanged. ---- */
+[data-fsglass="on"] .app.has-fs .playerbar { position: relative; z-index: 46; background: rgba(0,0,0,.26) !important; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); --text: #fff; --muted: rgba(255,255,255,.74); --track: rgba(255,255,255,.3); --line: rgba(255,255,255,.2); --elev: rgba(255,255,255,.1); --hover: rgba(255,255,255,.16); color: #fff; }
+[data-fsglass="on"] .app.has-fs .fs:not(.immersive) { bottom: 8px; }
+[data-fsglass="on"] .app.has-fs .fs:not(.immersive) .fs-body { bottom: calc(var(--bar-real, var(--bar-h)) + 8px); }
 @media (max-width: 800px) {
-  .app.has-fs .fs:not(.immersive) { bottom: 0; }
-  .app.has-fs .fs:not(.immersive) .fs-body { bottom: calc(var(--bar-real, var(--bar-h)) + 56px + 8px); }
-  .app.has-fs .sidebar { position: relative; z-index: 46; background: transparent !important; border-top-color: transparent; --text: #fff; --muted: rgba(255,255,255,.75); --elev: rgba(255,255,255,.14); }
+  [data-fsglass="on"] .app.has-fs .fs:not(.immersive) { bottom: 0; }
+  [data-fsglass="on"] .app.has-fs .fs:not(.immersive) .fs-body { bottom: calc(var(--bar-real, var(--bar-h)) + 56px + 8px); }
+  [data-fsglass="on"] .app.has-fs .sidebar { position: relative; z-index: 46; background: rgba(0,0,0,.26) !important; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-top-color: transparent; --text: #fff; --muted: rgba(255,255,255,.75); --elev: rgba(255,255,255,.14); }
 }
 .ly-auto { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; } .ly-auto input { margin-top: 3px; }
 
@@ -872,3 +866,17 @@ body.mini-body { margin: 0; background: #000; overflow: hidden; }
 .dl-history summary { cursor: pointer; font-weight: 600; }
 .dl-history ul { padding-left: 18px; margin: 8px 0; }
 @media (max-width: 800px) { .dl-thumb { width: 80px; } .dl-search { flex-wrap: wrap; } }
+
+/* ---- missing songs ---- */
+.missing-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--elev); border-radius: 8px; padding: 10px 14px; margin: 12px 0; }
+.missing-bar > span { flex: 1; min-width: 180px; }
+.miss { max-height: 88vh; overflow: auto; width: min(640px, 100%); }
+.miss-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 46vh; overflow: auto; }
+.miss-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 12px; align-items: center; padding: 8px; border-radius: 8px; background: rgba(255,255,255,.04); }
+.miss-want { display: flex; flex-direction: column; min-width: 0; }
+.miss-want strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.miss-match { display: flex; align-items: center; gap: 8px; cursor: pointer; min-width: 0; }
+.miss-match .dl-thumb { width: 64px; }
+.miss-state { grid-column: 1 / -1; font-size: 12px; }
+.miss-state.added { color: var(--accent); } .miss-state.failed { color: #ffb4a8; }
+@media (max-width: 800px) { .miss-row { grid-template-columns: 1fr; } }

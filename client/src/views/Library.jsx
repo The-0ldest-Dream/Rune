@@ -5,6 +5,7 @@ import { usePlayer } from '../store/player.jsx';
 import { KindCover } from '../components/EditDialog.jsx';
 import { buildM3U } from '../m3u.js';
 import AddSongsDialog from '../components/AddSongsDialog.jsx';
+import MissingDownloads from '../components/MissingDownloads.jsx';
 import CoverFetchDialog from '../components/CoverFetchDialog.jsx';
 import SpotifyImport from '../components/SpotifyImport.jsx';
 import { Cover, Icon, Status, TrackList } from '../components/ui.jsx';
@@ -109,10 +110,14 @@ export function LocalPage() {
   const [selected, setSelected] = useState(new Set());
   const [covers, setCovers] = useState(null);
   const [q, setQ] = useState('');          // Device files search: separate from the top-bar library search
+  const [onlyMissing, setOnlyMissing] = useState(false);
+  const [fetching, setFetching] = useState(false);
+  const missing = useMemo(() => lib.tracks.filter((t) => t.missing), [lib.tracks]);
   const needle = q.trim().toLowerCase();
-  const shown = useMemo(() => (needle
-    ? lib.tracks.filter((t) => [t.title, t.artist, t.album, t.fileName].some((v) => String(v || '').toLowerCase().includes(needle)))
-    : lib.tracks), [lib.tracks, needle]);
+  const shown = useMemo(() => {
+    const base = onlyMissing ? missing : lib.tracks;
+    return needle ? base.filter((t) => [t.title, t.artist, t.album, t.fileName].some((v) => String(v || '').toLowerCase().includes(needle))) : base;
+  }, [lib.tracks, missing, onlyMissing, needle]);
 
   const unknown = lib.tracks.filter((t) => !t.artistKey);
   const toggle = (id) => setSelected((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
@@ -197,6 +202,15 @@ export function LocalPage() {
           {needle && <span className="muted small">{shown.length} of {lib.tracks.length}</span>}
         </div>
       )}
+
+      {missing.length > 0 && (
+        <div className="missing-bar">
+          <span>{missing.length} {missing.length === 1 ? 'song from your backup isn’t' : 'songs from your backup aren’t'} on this device.</span>
+          <button className="btn ghost" onClick={() => setOnlyMissing(!onlyMissing)}>{onlyMissing ? 'Show all songs' : 'Show only missing'}</button>
+          <button className="btn" onClick={() => setFetching(true)}><Icon name="download" size={16} /> Download missing songs</button>
+        </div>
+      )}
+      {fetching && <MissingDownloads songs={missing} onClose={() => setFetching(false)} />}
 
       {covers && <CoverFetchDialog ids={covers} onClose={() => setCovers(null)} />}
       <TrackList tracks={shown} label="Device files" selectable={selecting} selected={selected} onToggle={toggle}

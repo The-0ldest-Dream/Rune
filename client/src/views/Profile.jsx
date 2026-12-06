@@ -276,7 +276,7 @@ export default function ProfilePage() {
         </label>
         <label className="switch fx-switch">
           <input type="checkbox" defaultChecked={getGlass()} disabled={!glassSupported()} onChange={(e) => setGlass(e.target.checked)} />
-          <span>Transparent fullscreen mode <span className="muted">{glassSupported() ? '(the full-screen player lets the app show through)' : '(not supported by this browser)'}</span></span>
+          <span>Transparent fullscreen mode <span className="muted">{glassSupported() ? '(the play/pause controls at the bottom turn transparent over the cover)' : '(not supported by this browser)'}</span></span>
         </label>
       </section>
 

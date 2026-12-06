@@ -10,7 +10,7 @@ export function setReduceFx(on) {
 // "Transparent fullscreen mode": the full-screen player becomes translucent so the app shows through. Needs backdrop-filter.
 const GLASS = 'rune.fsGlass';
 export const glassSupported = () => typeof CSS !== 'undefined' && !!CSS.supports && (CSS.supports('backdrop-filter', 'blur(1px)') || CSS.supports('-webkit-backdrop-filter', 'blur(1px)'));
-export const getGlass = () => { try { return localStorage.getItem(GLASS) === '1' && glassSupported(); } catch { return false; } };
+export const getGlass = () => { try { return localStorage.getItem(GLASS) !== '0' && glassSupported(); } catch { return false; } };
 export function setGlass(on) {
   try { localStorage.setItem(GLASS, on ? '1' : '0'); } catch { /* storage blocked */ }
   document.documentElement.dataset.fsglass = on && glassSupported() ? 'on' : '';
