@@ -192,17 +192,19 @@ export default function ProfilePage() {
 
   const save = (e) => { e.preventDefault(); lib.saveProfile(form); setEditing(false); };
 
-  const doExport = async () => {
-    setBusy('export');
-    try { await lib.exportData(); lib.toast('Backup saved. Import it on your other devices to bring everything over.'); }
+  const doExport = async (withSongs = false) => {
+    setBusy(withSongs ? 'export-songs' : 'export');
+    try { await lib.exportData({ withSongs }); lib.toast(withSongs ? 'Backup with songs saved. Import it on another device to bring everything, songs included.' : 'Backup saved. Import it on your other devices to bring everything over.'); }
     catch { lib.toast('Could not create the backup.', 'error'); }
     setBusy('');
   };
+  const songMB = lib.songBytes();
+  const fmtSize = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`);
   const doImport = async (file) => {
     setBusy('import');
     try {
       const r = await lib.importData(file);
-      lib.toast(`Imported. ${r.matched} songs matched on this device${r.missing ? `, ${r.missing} not on this device (shown faded)` : ''}${r.playlists ? `, ${r.playlists} playlists` : ''}.`);
+      lib.toast(`Imported. ${r.matched} songs matched on this device${r.restored ? `, ${r.restored} songs restored from the backup` : ''}${r.missing ? `, ${r.missing} not on this device (shown faded)` : ''}${r.playlists ? `, ${r.playlists} playlists` : ''}.`);
     } catch (err) { lib.toast(err.message || 'Could not import that file.', 'error'); }
     setBusy('');
   };
@@ -301,16 +303,18 @@ export default function ProfilePage() {
       <section className="stats backup" aria-labelledby="backup-title">
         <h2 id="backup-title">Backup &amp; sync between devices</h2>
         <p className="muted">
-          Export saves your profile, covers, artists &amp; albums, edited song info, playlists and listening stats — everything except the song files.
-          Import it on another device: songs found there get all this info; songs that aren’t there are listed faded until you add the files.
+          <strong>Export profile</strong> saves your profile, covers, artists &amp; albums, edited song info, playlists and listening stats — a small file without the songs.
+          <strong> Export profile with songs</strong> adds the song files too{songMB ? ` (about ${fmtSize(songMB)})` : ''}, so a new device gets everything.
+          Songs you add to Rune are kept inside Rune, so deleting the original file from your phone or PC doesn’t remove them.
         </p>
         <div className="row">
-          <button className="btn" onClick={doExport} disabled={!!busy}>{busy === 'export' ? 'Preparing…' : 'Export data'}</button>
+          <button className="btn" onClick={() => doExport(false)} disabled={!!busy}>{busy === 'export' ? 'Preparing…' : 'Export profile'}</button>
+          <button className="btn" onClick={() => doExport(true)} disabled={!!busy}>{busy === 'export-songs' ? 'Packing songs…' : 'Export profile with songs'}</button>
           <button className="btn ghost" onClick={() => importInput.current.click()} disabled={!!busy}>{busy === 'import' ? 'Importing…' : 'Import data'}</button>
           <input ref={importInput} type="file" accept=".rune,application/gzip,application/json,application/octet-stream" hidden
             onChange={(e) => { const f = e.target.files[0]; e.target.value = ''; if (f) doImport(f); }} />
         </div>
-        <p className="muted small">Tip: add your songs on the new device first, then import — they’re matched by file name and size (or title and artist).</p>
+        <p className="muted small">Tip: with a profile-only backup, add your songs on the new device first, then import — they’re matched by file name and size (or title and artist).</p>
       </section>
 
       <section className="stats danger-zone" aria-labelledby="danger-title">

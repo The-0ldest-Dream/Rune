@@ -1,8 +1,9 @@
 // Rune for Windows: a thin Electron shell around the built web app (../client/dist copied into ./app).
 // The app is served from a private "app://" scheme so IndexedDB, Web Audio and fullscreen behave like on a real website.
-const { app, BrowserWindow, Menu, ipcMain, nativeImage, protocol, shell } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, nativeImage, net, protocol, safeStorage, shell } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const { registerDownloader } = require('./downloader');
 
 const ROOT = path.join(__dirname, 'app');
 const MIME = {
@@ -76,6 +77,7 @@ if (!app.requestSingleInstanceLock()) {
         return new Response('Not found', { status: 404 });
       }
     });
+    registerDownloader({ app, ipcMain, safeStorage, net, getWindow: () => win });
     createWindow();
     app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
   });

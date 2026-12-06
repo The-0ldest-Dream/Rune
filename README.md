@@ -144,8 +144,19 @@ MIT — see [LICENSE](LICENSE).
 The translate button in the lyrics views translates lyrics to English only when you press it. Original lyrics are never changed.
 
 - **On this device** (desktop Chrome / Edge 138+): uses the browser's built-in Translator. Nothing is sent anywhere; the first use may download a small language model. Not available on mobile, Firefox, Safari or the current Windows app.
+- **MyMemory (default elsewhere)**: when the browser can't translate on-device, the lyric text (never the title or artist) is sent to the free MyMemory service (api.mymemory.translated.net). No account or key; about 5,000 characters per day, or 50,000 if you add an email in the translate menu. "Translate automatically" skips lyrics that already look English.
 - **Your own service**: enter the address of a LibreTranslate-compatible server (`POST /translate` with `{q:[…], source, target:"en", format:"text"}` → `{translatedText:[…]}`). Only the lyric text and language codes are sent, never the title or artist. Rune stores no API key. To use DeepL, Google or Azure you must host a small proxy that holds the key and speaks this protocol (DeepL blocks direct browser calls).
 
-## Spotify playlists
+## Downloads (Windows app only)
 
-Import uses the playlist file from Spotify's data export. A pasted share link can be recognised but not imported: Spotify's official API only returns a playlist's songs to its owner or collaborators.
+The Downloads page searches YouTube and saves the **audio** of a video as a normal library song. It runs only in the Windows app, because it needs a small program on your computer; the web version and Android show an explanation.
+
+- **Your own YouTube API key.** Create a free key for the "YouTube Data API v3" in the Google Cloud Console and paste it in. It is stored encrypted on your computer (Windows DPAPI via Electron `safeStorage`) and is never sent to the page, logged, or included in backups.
+- **yt-dlp**, pinned to release 2026.11.23, is downloaded once from its official GitHub release and run only if its SHA-256 matches the pinned value. No ffmpeg is needed: Rune saves YouTube's own AAC (m4a) stream without re-encoding.
+- **Every download needs a specific confirmation** (why you may download it, plus a ticked box naming the video). Rune can't verify rights. It refuses live streams, private/unlisted and age-restricted videos, anything needing sign-in, playlists/channels, and files over 90 minutes or 200 MB, and it never uses cookies, logins, proxies or region workarounds. Saving audio from YouTube may also conflict with YouTube's Terms of Service; that is for you (and the project owner) to decide.
+- **What leaves your computer:** search text and video ids go to Google/YouTube; thumbnails load from YouTube image hosts (your IP is visible to them); the tool is fetched from GitHub once. Your library, playlists and stats are never sent anywhere.
+- A history of downloads (title, channel, why you confirmed, date) is kept on your computer only.
+
+## Backup
+
+Profile → Backup has two exports: **Export profile** (small, no songs) and **Export profile with songs** (also contains the audio files and lyrics, so a new device gets everything). Songs you add are copied into Rune's own storage, so deleting the original file doesn't remove them; Rune also asks the browser to keep that storage.

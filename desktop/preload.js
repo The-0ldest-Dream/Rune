@@ -1,7 +1,26 @@
-// Bridge between the web app and the Windows shell (taskbar thumbnail buttons). Nothing else is exposed.
+// Bridge between the web app and the Windows shell: taskbar buttons and the audio downloader. Only these named functions are exposed —
+// no generic channel, no paths, no flags. The main process re-validates everything it receives.
 const { contextBridge, ipcRenderer } = require('electron');
 
+const call = (channel, ...args) => ipcRenderer.invoke(channel, ...args);
+
 contextBridge.exposeInMainWorld('runeDesktop', {
+  downloader: {
+    status: () => call('dl:status'),
+    setKey: (key) => call('dl:setKey', String(key ?? '')),
+    clearKey: () => call('dl:clearKey'),
+    search: (query) => call('dl:search', String(query ?? '')),
+    prepareTool: () => call('dl:prepareTool'),
+    start: (videoId, attestation) => call('dl:start', String(videoId ?? ''), attestation && typeof attestation === 'object' ? { videoId: String(attestation.videoId ?? ''), basis: String(attestation.basis ?? ''), ack: attestation.ack === true, note: String(attestation.note ?? '').slice(0, 200) } : null),
+    cancel: (jobId) => call('dl:cancel', String(jobId ?? '')),
+    take: (jobId) => call('dl:take', String(jobId ?? '')),
+    history: () => call('dl:history'),
+    onEvent(cb) {
+      const handler = (_event, payload) => cb(payload);
+      ipcRenderer.on('dl:event', handler);
+      return () => ipcRenderer.removeListener('dl:event', handler);
+    },
+  },
   /** Calls cb('prev' | 'toggle' | 'next') when a taskbar button is pressed. Returns an unsubscribe function. */
   onTransport(cb) {
     const handler = (_event, cmd) => cb(cmd);

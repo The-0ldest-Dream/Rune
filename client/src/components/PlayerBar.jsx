@@ -61,7 +61,7 @@ export default function PlayerBar({ panel, setPanel, onFull, full, fullSection =
         <IconButton icon={p.muted || p.volume === 0 ? 'mute' : 'volume'} label={p.muted ? 'Unmute' : 'Mute'} onClick={p.toggleMute} />
         <input className="vol" type="range" min="0" max="1" step="0.01" value={p.muted ? 0 : p.volume} aria-label="Volume"
           onChange={(e) => p.setVolume(Number(e.target.value))} style={{ '--p': pct(p.muted ? 0 : p.volume, 1) }} />
-        <IconButton icon={full ? 'shrink' : 'expand'} label={full ? 'Exit full screen' : 'Full screen window'} onClick={onFull} disabled={!current && !full} />
+        {onFull && <IconButton icon={full ? 'shrink' : 'expand'} label={full ? 'Exit full screen' : 'Full screen window'} onClick={onFull} disabled={!current && !full} />}
       </div>
     </footer>
   );

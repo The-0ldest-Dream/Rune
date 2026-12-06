@@ -1,10 +1,10 @@
 // Translate-to-English control for the lyrics views. The original lyrics are never touched: translations live in memory
 // next to them (per song, this session) and the view just chooses which text to show. Nothing is requested until the user asks.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { SOURCE_LANGS, browserProvider, parseServiceUrl, resolveSource, serviceProvider, translateLines } from '../translate.js';
+import { SOURCE_LANGS, browserProvider, looksEnglish, mymemoryProvider, parseServiceUrl, resolveSource, serviceProvider, translateLines } from '../translate.js';
 import { Icon, IconButton } from './ui.jsx';
 
-const URL_KEY = 'rune.translateUrl', SRC_KEY = 'rune.translateSrc';
+const URL_KEY = 'rune.translateUrl', SRC_KEY = 'rune.translateSrc', AUTO_KEY = 'rune.translateAuto', MAIL_KEY = 'rune.translateEmail';
 const store = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch { /* storage blocked */ } };
 const read = (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
 const cache = new Map();
@@ -15,41 +15,53 @@ export function useLyricTranslation(trackId, rec, parsed) {
   const [st, setSt] = useState({ mode: 'orig', status: 'idle', lines: null, progress: 0, error: '' });
   const [source, setSourceState] = useState(() => read(SRC_KEY) || 'auto');
   const [svc, setSvcState] = useState(() => read(URL_KEY));
+  const [auto, setAutoState] = useState(() => read(AUTO_KEY) === '1');
+  const [email, setEmailState] = useState(() => read(MAIL_KEY));
   const ac = useRef(null);
+  const tried = useRef(new Set());
   const key = rec ? `${trackId}|${hash(String(rec.raw))}` : '';
-  const provider = useMemo(() => (svc ? serviceProvider(svc) : browserProvider()), [svc]);
+  const web = useMemo(() => mymemoryProvider(email), [email]);
+  const device = useMemo(() => browserProvider(), []);
+  // Your own service first, then translation on this device (Chrome/Edge), then the free online MyMemory service.
+  const provider = useMemo(() => (svc ? serviceProvider(svc) : device || web), [svc, device, web]);
 
   // A different song (or different lyrics) starts again from the original text.
   useEffect(() => { ac.current?.abort(); setSt({ mode: 'orig', status: 'idle', lines: null, progress: 0, error: '' }); return () => ac.current?.abort(); }, [key]);
 
   const run = async () => {
     if (!parsed || !provider) return;
-    const ck = `${key}|${source}|${svc || 'browser'}`;
+    const ck = `${key}|${source}|${svc || provider.name}`;
     if (cache.has(ck)) { setSt({ mode: 'en', status: 'ready', lines: cache.get(ck), progress: 1, error: '' }); return; }
     ac.current?.abort();
     const c = (ac.current = new AbortController());
     setSt({ mode: 'orig', status: 'working', lines: null, progress: 0, error: '' });
     try {
       const texts = parsed.lines.map((l) => l.text);
-      const src = await resolveSource(source, texts, provider);
-      if (provider.name === 'browser') {
-        if (src === 'auto') throw new Error('Rune couldn’t tell the song’s language. Choose it in “Song language”.');
-        const a = await provider.available(src);
-        if (a === 'unavailable') throw new Error(`This browser can’t translate ${langName(src)} to English on this device.`);
-      }
-      const lines = await translateLines(texts, provider, { source: src, signal: c.signal, onProgress: (p) => !c.signal.aborted && setSt((s) => ({ ...s, progress: p })) });
+      let prov = provider;
+      let src = await resolveSource(source, texts, prov);
+      // On-device translation needs a known language it has a model for; otherwise use the online service instead.
+      if (prov.name === 'browser' && (src === 'auto' || (await prov.available(src)) === 'unavailable')) { prov = web; if (src !== 'auto' && source === 'auto') src = 'auto'; }
+      const lines = await translateLines(texts, prov, { source: src, signal: c.signal, onProgress: (p) => !c.signal.aborted && setSt((s) => ({ ...s, progress: p })) });
       if (c.signal.aborted) return;
       cache.set(ck, lines);
-      setSt({ mode: 'en', status: 'ready', lines, progress: 1, error: '' });
+      setSt({ mode: 'en', status: 'ready', lines, progress: 1, error: '', via: prov.name });
     } catch (e) {
       if (e?.name === 'AbortError' || c.signal.aborted) return;
       setSt({ mode: 'orig', status: 'error', lines: null, progress: 0, error: e?.message || 'Couldn’t translate these lyrics.' });
     }
   };
+  // Automatic mode: when lyrics that aren't English appear, translate them without being asked (once per song).
+  useEffect(() => {
+    if (!auto || !parsed || !provider || st.status !== 'idle' || st.mode !== 'orig' || !key || tried.current.has(key)) return;
+    tried.current.add(key);
+    if (!looksEnglish(parsed.lines.map((l) => l.text))) run();
+  }, [auto, key, parsed, provider, st.status, st.mode]); // eslint-disable-line react-hooks/exhaustive-deps
+  const setAuto = (v) => { setAutoState(v); store(AUTO_KEY, v ? '1' : ''); tried.current.clear(); };
+  const setEmail = (v) => { setEmailState(v); store(MAIL_KEY, v); };
   const setMode = (m) => { if (m === 'orig') setSt((s) => ({ ...s, mode: 'orig' })); else if (st.lines) setSt((s) => ({ ...s, mode: 'en' })); else run(); };
   const setSource = (v) => { setSourceState(v); store(SRC_KEY, v === 'auto' ? '' : v); setSt((s) => ({ mode: 'orig', status: 'idle', lines: null, progress: 0, error: '' })); };
   const setService = (url) => { setSvcState(url); store(URL_KEY, url); setSt({ mode: 'orig', status: 'idle', lines: null, progress: 0, error: '' }); };
-  return { st, source, setSource, svc, setService, provider, setMode, run };
+  return { st, source, setSource, svc, setService, provider, setMode, run, auto, setAuto, email, setEmail };
 }
 
 export function TranslateControl({ tr }) {
@@ -79,7 +91,7 @@ export function TranslateControl({ tr }) {
         <div className="ly-pop" role="dialog" aria-label="Translate lyrics">
           <div className="seg" role="group" aria-label="Lyrics language">
             <button type="button" className={st.mode === 'orig' ? 'on' : ''} onClick={() => tr.setMode('orig')}>Original</button>
-            <button type="button" className={st.mode === 'en' ? 'on' : ''} disabled={!provider || st.status === 'working'} onClick={() => tr.setMode('en')}>English</button>
+            <button type="button" className={st.mode === 'en' ? 'on' : ''} disabled={st.status === 'working'} onClick={() => tr.setMode('en')}>English</button>
           </div>
           <label className="ly-field"><span>Song language</span>
             <select value={tr.source} onChange={(e) => tr.setSource(e.target.value)}>{SOURCE_LANGS.map(([c, n]) => <option key={c} value={c}>{c === 'auto' ? 'Detect automatically' : n}</option>)}</select>
@@ -87,14 +99,17 @@ export function TranslateControl({ tr }) {
           {st.status === 'working' && <p className="ly-status" role="status"><span className="spinner" /> Translating… {Math.round(st.progress * 100)}%</p>}
           {st.status === 'error' && <p className="ly-status err" role="alert">{st.error} <button type="button" className="link-btn" onClick={tr.run}>Try again</button></p>}
           {st.status === 'ready' && st.mode === 'en' && <p className="ly-status">Showing the English translation. The original is kept.</p>}
+          <label className="ly-auto"><input type="checkbox" checked={tr.auto} onChange={(e) => tr.setAuto(e.target.checked)} /> <span>Translate automatically <span className="muted">(skips lyrics already in English)</span></span></label>
           <p className="muted small">
-            {!provider ? 'This browser can’t translate on-device. Add a translation service below to use this feature here.'
-              : tr.svc ? `The lyric text (not the song’s title or artist) is sent to ${host} to be translated.`
-              : 'Translated on this device — the lyrics are not sent anywhere. The first use may download a small language model.'}
+            {tr.svc ? `The lyric text (not the song’s title or artist) is sent to ${host} to be translated.`
+              : tr.provider.name === 'browser' ? 'Translated on this device when your browser supports the language — nothing is sent. Otherwise the lyric text goes to MyMemory (translated.net), a free online service.'
+              : 'The lyric text (not the song’s title or artist) is sent to MyMemory (translated.net), a free online translation service with a daily limit. No account needed.'}
           </p>
-          <details className="ly-svc" open={!provider}>
-            <summary>Use a translation service</summary>
-            <p className="muted small">Optional. Enter the address of a LibreTranslate-compatible service you run (or a small proxy that holds your own DeepL/Google key). Rune never stores an API key.</p>
+          <details className="ly-svc">
+            <summary>Translation service &amp; limits</summary>
+            {!tr.svc && <label className="ly-field"><span>Email (optional — raises MyMemory’s daily limit from 5,000 to 50,000 characters)</span>
+              <input type="email" value={tr.email} placeholder="you@example.com" aria-label="Email for the free translation service" onChange={(e) => tr.setEmail(e.target.value.trim())} /></label>}
+            <p className="muted small">Or enter the address of a LibreTranslate-compatible service you run (or a small proxy that holds your own DeepL/Google key). Rune never stores an API key.</p>
             <input type="url" value={url} placeholder="https://translate.example.com" aria-label="Translation service address" onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && saveUrl()} />
             {urlErr && <p className="form-error" role="alert">{urlErr}</p>}
             <div className="row"><button type="button" className="btn ghost" onClick={saveUrl}>{tr.svc && !url.trim() ? 'Remove' : 'Save'}</button>{tr.svc && <button type="button" className="link-btn danger" onClick={() => { setUrl(''); tr.setService(''); setUrlErr(''); }}>Remove service</button>}</div>

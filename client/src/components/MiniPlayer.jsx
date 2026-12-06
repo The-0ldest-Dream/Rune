@@ -52,7 +52,7 @@ function MiniPlayer() {
 }
 
 /** The Android app's WebView cannot open a second window, so the mini player is offered everywhere else. */
-export const miniPlayerAvailable = () => typeof window !== 'undefined' && !window.Capacitor?.isNativePlatform?.();
+export const miniPlayerAvailable = () => typeof window !== 'undefined' && !window.Capacitor?.isNativePlatform?.() && !window.matchMedia('(max-width: 800px)').matches;
 
 /** Opens / closes the mini player window. Returns the window (or null) and the portal to render. */
 export function useMiniPlayer(toast) {

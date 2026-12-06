@@ -8,7 +8,7 @@ import { findCoverBlob } from '../coverSearch.js';
 import { matchSpotifyTrack } from '../spotify.js';
 import { matchEntries, parsePlaylist } from '../m3u.js';
 import { dayKey } from '../recap.js';
-import { buildExport, parseExport, planImport } from './backup.js';
+import { audioBytes, buildExport, parseExport, planImport } from './backup.js';
 import { applyTheme, getTheme, setTheme } from '../themes.js';
 
 const Ctx = createContext(null);
@@ -186,6 +186,8 @@ export function LibraryProvider({ children }) {
   }, [refresh]);
 
   // ---- lyrics: stored per song in their own table (embedded tags, .lrc files, or the optional online lookup) ----
+  // Songs are copied into Rune's own storage; ask the browser not to evict that storage when the device runs low on space.
+  const keepStorage = useCallback(() => { try { navigator.storage?.persist?.(); } catch { /* unsupported */ } }, []);
   const saveLyrics = useCallback(async (id, rec) => {
     await idb.put('lyrics', { id, ...rec, at: Date.now() });
     setLyricsTick((n) => n + 1);
@@ -222,6 +224,7 @@ export function LibraryProvider({ children }) {
   }, [saveLyrics]);
 
   const addFiles = useCallback(async (list, { quiet = false, force = true } = {}) => {
+    keepStorage();
     const all = Array.from(list);
     const audio = all.filter((f) => f.type.startsWith('audio/') || AUDIO_RE.test(f.name));
     const lrc = all.filter((f) => /\.lrc$/i.test(f.name));
@@ -502,13 +505,16 @@ export function LibraryProvider({ children }) {
   const daily = useMemo(() => ({ ...dailyRef.current }), [statsTick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- backup: export / import everything except the audio files ----
-  const exportData = useCallback(async () => {
+  const exportData = useCallback(async ({ withSongs = false } = {}) => {
+    const records = Array.from(recMap.current.values());
+    const lyrics = {};
+    if (withSongs) for (const r of records) { if (r.kind !== 'local') continue; const l = await idb.get('lyrics', r.id).catch(() => null); if (l?.raw) lyrics[r.id] = l; }
     const file = await buildExport({
-      records: Array.from(recMap.current.values()), covers: coversRef.current, profile, playlists: plRef.current, stats: statsRef.current, daily: dailyRef.current, theme: getTheme(),
-    });
+      records, covers: coversRef.current, profile, playlists: plRef.current, stats: statsRef.current, daily: dailyRef.current, theme: getTheme(), lyrics,
+    }, undefined, { withSongs });
     const url = URL.createObjectURL(file);
     const a = document.createElement('a');
-    a.href = url; a.download = `rune-backup-${new Date().toISOString().slice(0, 10)}.rune`;
+    a.href = url; a.download = `rune-${withSongs ? 'backup-with-songs' : 'backup'}-${new Date().toISOString().slice(0, 10)}.rune`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }, [profile]);
@@ -518,6 +524,7 @@ export function LibraryProvider({ children }) {
     const plan = await planImport(data, Array.from(recMap.current.values()), { uid });
     for (const r of [...plan.updated, ...plan.created]) { await idb.put('files', r); recMap.current.set(r.id, r); }
     setRecords(Array.from(recMap.current.values()));
+    for (const [id, l] of Object.entries(plan.lyrics || {})) await saveLyrics(id, l).catch(() => {});
     // covers
     const covers = { ...coversRef.current };
     for (const [k, v] of Object.entries(plan.covers)) { if (covers[k] && covers[k] !== 'none') release(covers[k]); covers[k] = v; }
@@ -548,7 +555,7 @@ export function LibraryProvider({ children }) {
     if (pr.avatar) release(profile.avatar);
     persistProfile({ name: pr.name || profile.name, username: pr.username || profile.username, avatar: pr.avatar || profile.avatar });
     return plan.summary;
-  }, [profile, release, persistPlaylists, persistProfile, flushStats]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [profile, release, persistPlaylists, persistProfile, flushStats, saveLyrics]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const saveSearchPlays = (next) => {
     setSearchPlays(next);
@@ -709,7 +716,7 @@ export function LibraryProvider({ children }) {
     profile, avatarUrl, stats, notice, setNotice, toast, editing,
     openEdit: (ids, init = {}) => setEditing({ ids, init }), closeEdit: () => setEditing(null),
     addFiles, addVideos, removeFile: removeRecord, removeVideo: removeRecord, renameVideo, updateTracks, resolveSrc, videoBlob, fileBlob,
-    setCoverBlob, removeCover, artBlob, setAvatar, exportData, importData,
+    setCoverBlob, removeCover, artBlob, setAvatar, exportData, importData, songBytes: () => audioBytes(Array.from(recMap.current.values())),
     createPlaylist, renamePlaylist, deletePlaylist, addToPlaylist, removeFromPlaylist, removeTrackFromPlaylist, toggleLike, isLiked: (id) => likedSet.has(id),
     saveProfile, beginListen, recordListen, resetStats, deleteEverything,
     daily, getLyrics, saveLyrics, findLyricsOnline, lyricsOnline, setLyricsOnline, lyricsTick,

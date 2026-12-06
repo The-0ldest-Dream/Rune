@@ -39,3 +39,9 @@ export function follow(prev, target, dtMs, attackMs = 40, releaseMs = 240) {
 
 /** True once every level is at (or within `eps` of) the idle floor, so the draw loop can stop. */
 export const settled = (levels, floor = 0.04, eps = 0.004) => levels.every((v) => v - floor <= eps);
+
+/** Neighbour smoothing (1-2-1 kernel) so adjacent bands flow into each other instead of standing as separate bars. */
+export const spread = (v) => v.map((x, i, a) => 0.25 * (a[i - 1] ?? x) + 0.5 * x + 0.25 * (a[i + 1] ?? x));
+
+/** 0→1→0 window across n points: the wave narrows to a point at both ends, giving the lens shape. */
+export const taper = (n, power = 0.7) => Array.from({ length: n }, (_, i) => Math.sin((Math.PI * (i + 0.5)) / n) ** power);

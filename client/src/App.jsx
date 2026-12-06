@@ -70,6 +70,8 @@ const loadLayout = () => { try { return { ...DEF, ...JSON.parse(localStorage.get
 
 const MOBILE_Q = '(max-width: 800px)';
 const isMobile = () => window.matchMedia(MOBILE_Q).matches;
+/** Browser full screen is for desktop windows only; on phones and in the Android app the in-app expanded view is the full screen. */
+const canWindowFs = () => !isMobile() && !window.Capacitor?.isNativePlatform?.() && !!document.documentElement.requestFullscreen;
 
 function Sidebar({ route, onNavigate, compact }) {
   const lib = useLibrary();
@@ -202,9 +204,8 @@ function Shell() {
   }, []);
   const toggleBarFullscreen = () => {
     if (full) { closeFull(); return; }
-    viaWindow.current = true;
     setFullSection(panel.open ? panel.tab : 'now');      // expands whatever panel is showing, not always the cover
-    document.documentElement.requestFullscreen?.().catch(() => {});
+    if (canWindowFs()) { viaWindow.current = true; document.documentElement.requestFullscreen?.().catch(() => {}); }
   };
   const toggleWindowFullscreen = useCallback(() => {
     if (document.fullscreenElement) exitWindowFs();
@@ -312,9 +313,9 @@ function Shell() {
         <div className={`resizer right ${dragging === 'panel' ? 'dragging' : ''}`} role="separator" aria-orientation="vertical" aria-label="Resize player panel" tabIndex={0}
           onPointerDown={startDrag('panel')} onDoubleClick={resetPane('panel')} onKeyDown={nudge('panel')} />
       )}
-      {fullSection === 'now' && <FullScreen onClose={closeFull} winFull={winFull} onToggleWindow={toggleWindowFullscreen} />}
-      {full && fullSection !== 'now' && <FullPanel section={fullSection} onClose={closeFull} winFull={winFull} onToggleWindow={toggleWindowFullscreen} />}
-      <PlayerBar panel={panel} setPanel={setPanel} full={full} onFull={toggleBarFullscreen} fullSection={fullSection} onSection={setFullSection} onMini={mini.isOpen ? mini.close : mini.open} miniOpen={mini.isOpen} />
+      {fullSection === 'now' && <FullScreen onClose={closeFull} winFull={winFull} onToggleWindow={canWindowFs() ? toggleWindowFullscreen : undefined} />}
+      {full && fullSection !== 'now' && <FullPanel section={fullSection} onClose={closeFull} winFull={winFull} onToggleWindow={canWindowFs() ? toggleWindowFullscreen : undefined} />}
+      <PlayerBar panel={panel} setPanel={setPanel} full={full} onFull={canWindowFs() ? toggleBarFullscreen : undefined} fullSection={fullSection} onSection={setFullSection} onMini={mini.isOpen ? mini.close : mini.open} miniOpen={mini.isOpen} />
       {mini.portal}
       <Toast />
       <EditDialog />

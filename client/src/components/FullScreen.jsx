@@ -9,6 +9,9 @@ import { LyricsPanel, VideoSurface } from './Panels.jsx';
 import { Cover, Icon, IconButton } from './ui.jsx';
 
 const IDLE_MS = 5000;
+// Things that are controls: tapping them must not hide the chrome.
+const INTERACTIVE = 'button, a, input, select, textarea, label, [role=slider], .ly-pop, .ly-tools, .ly-line, .fs-head';
+const isControl = (t) => !!t?.closest?.(INTERACTIVE);
 const VIEWS = [
   ['cover', 'album', 'Cover'],
   ['viz', 'eq', 'Visualizer'],
@@ -29,22 +32,28 @@ export default function FullScreen({ onClose, winFull = false, onToggleWindow })
   // depended on a fresh callback every time would restart the 5-second timer on each render, so it never fired.
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  const timerCtl = useRef({ arm() {}, stop() {} });
 
   useEffect(() => {
     let timer, last = { x: -99, y: -99 };
     const arm = () => { clearTimeout(timer); timer = setTimeout(() => setImmersive(true), IDLE_MS); };
     const wake = () => { setImmersive(false); arm(); };
+    timerCtl.current = { arm, stop: () => clearTimeout(timer) };
     const move = (e) => { if (Math.hypot(e.clientX - last.x, e.clientY - last.y) > 4) { last = { x: e.clientX, y: e.clientY }; wake(); } };
     const esc = (e) => { if (e.key === 'Escape') closeRef.current(); else wake(); };
     arm();
     window.addEventListener('mousemove', move);
     window.addEventListener('keydown', esc);
-    for (const ev of ['pointerdown', 'touchstart', 'wheel']) window.addEventListener(ev, wake, { passive: true });
+    // A tap on empty space inside the full screen is handled by onClick below (toggle); everything else just wakes the chrome.
+    const tap = (e) => { if (e.target?.closest?.('.fs') && !isControl(e.target)) return; wake(); };
+    window.addEventListener('pointerdown', tap, { passive: true });
+    for (const ev of ['wheel']) window.addEventListener(ev, wake, { passive: true });
     return () => {
       clearTimeout(timer);
       window.removeEventListener('mousemove', move);
       window.removeEventListener('keydown', esc);
-      for (const ev of ['pointerdown', 'touchstart', 'wheel']) window.removeEventListener(ev, wake);
+      window.removeEventListener('pointerdown', tap);
+      window.removeEventListener('wheel', wake);
     };
   }, []);
 
@@ -53,7 +62,8 @@ export default function FullScreen({ onClose, winFull = false, onToggleWindow })
     : <Cover src={current.cover} seed={current.albumKey || current.id} label={current.title} className="fs-cover" />);
 
   return (
-    <section className={`fs has-backdrop ${aurora ? 'aurora' : ''} ${immersive ? 'immersive' : ''}`} role="dialog" aria-label="Full screen player">
+    <section className={`fs has-backdrop ${aurora ? 'aurora' : ''} ${immersive ? 'immersive' : ''}`} role="dialog" aria-label="Full screen player"
+      onClick={(e) => { if (isControl(e.target)) return; setImmersive((v) => { if (v) timerCtl.current.arm(); else timerCtl.current.stop(); return !v; }); }}>
       <FsBackdrop />
       <header className="fs-head">
         <h2>{label || 'Now playing'}</h2>

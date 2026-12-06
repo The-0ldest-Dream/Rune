@@ -803,10 +803,11 @@ body.mini-body { margin: 0; background: #000; overflow: hidden; }
 .lyrics-card.expanded .lyrics.v-card .ly-line, .lyrics-card.expanded .lyrics.v-card.plain .ly-line { font-size: 22px; }
 .lyrics.v-card.plain .ly-line, .lyrics.v-fs.plain .ly-line { transform: none; }
 
-/* ---- Transparent Fullscreen Mode (Profile → Appearance): the full-screen view lets the app show through ---- */
-[data-fsglass="on"] .fs.has-backdrop { background: color-mix(in srgb, var(--c1) 30%, rgba(0,0,0,.55)); -webkit-backdrop-filter: blur(26px) saturate(1.2); backdrop-filter: blur(26px) saturate(1.2); }
-[data-fsglass="on"] .fs.has-backdrop .fs-blur, [data-fsglass="on"] .fs.has-backdrop .fs-aurora { opacity: .5; }
-[data-fsglass="on"] .fs.has-backdrop::after { background: rgba(0,0,0,.18); }
+/* ---- Transparent Fullscreen Mode (Profile → Appearance): the expanded player is see-through, so the app shows behind it ---- */
+[data-fsglass="on"] .fs.has-backdrop { background: rgba(8,8,8,.3); -webkit-backdrop-filter: blur(7px) saturate(1.3); backdrop-filter: blur(7px) saturate(1.3); }
+[data-fsglass="on"] .fs.has-backdrop .fs-blur, [data-fsglass="on"] .fs.has-backdrop .fs-aurora { opacity: .28; }
+[data-fsglass="on"] .fs.has-backdrop::after { background: rgba(0,0,0,.12); }
+[data-fsglass="on"] .fs.has-backdrop .lyrics, [data-fsglass="on"] .fs.has-backdrop .fs-head h2 { text-shadow: 0 1px 14px rgba(0,0,0,.85), 0 0 3px rgba(0,0,0,.6); }
 
 /* mini player: seek + volume rows (the .vol rule is hidden below 800px, which a small window always is) */
 .mini { gap: 10px; }
@@ -834,4 +835,40 @@ body.mini-body { margin: 0; background: #000; overflow: hidden; }
 .ly-pop p { margin: 0; }
 .ly-svc summary { cursor: pointer; font-weight: 600; margin-bottom: 6px; }
 .ly-svc .row { margin-top: 8px; }
-.sp-link { margin: 10px 0; } .sp-link summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; } .sp-link .row { gap: 8px; } .sp-link .filter-input { flex: 1; width: auto; }
+
+/* ---- expanded player: the player bar turns transparent and the cover backdrop continues underneath it ---- */
+.app.has-fs .playerbar { position: relative; z-index: 46; background: transparent !important; --text: #fff; --muted: rgba(255,255,255,.72); --track: rgba(255,255,255,.3); --line: rgba(255,255,255,.2); --elev: rgba(255,255,255,.09); --hover: rgba(255,255,255,.16); color: #fff; }
+.app.has-fs .fs:not(.immersive) { bottom: 8px; }
+.app.has-fs .fs:not(.immersive) .fs-body { bottom: calc(var(--bar-real, var(--bar-h)) + 8px); }
+@media (max-width: 800px) {
+  .app.has-fs .fs:not(.immersive) { bottom: 0; }
+  .app.has-fs .fs:not(.immersive) .fs-body { bottom: calc(var(--bar-real, var(--bar-h)) + 56px + 8px); }
+  .app.has-fs .sidebar { position: relative; z-index: 46; background: transparent !important; border-top-color: transparent; --text: #fff; --muted: rgba(255,255,255,.75); --elev: rgba(255,255,255,.14); }
+}
+.ly-auto { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; } .ly-auto input { margin-top: 3px; }
+
+/* ---- Downloads ---- */
+.dl-search { display: flex; gap: 10px; margin: 14px 0; }
+.dl-searchbox { flex: 1; display: flex; align-items: center; gap: 10px; background: var(--elev); border-radius: 999px; padding: 0 16px; }
+.dl-searchbox input { flex: 1; min-width: 0; background: none; border: 0; color: inherit; font: inherit; padding: 11px 0; outline: none; }
+.dl-results, .dl-jobs { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.dl-row, .dl-job { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 8px; }
+.dl-results .dl-row:hover { background: var(--hover); }
+.dl-thumb { width: 96px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; flex: none; background: var(--elev); }
+.dl-thumb-empty { display: grid; place-items: center; color: var(--muted); }
+.dl-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dl-meta strong { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.dl-badge { margin-left: 8px; font-size: 11px; padding: 1px 7px; border: 1px solid var(--line-strong); border-radius: 999px; }
+.dl-job { background: var(--elev); flex-wrap: wrap; }
+.dl-bar { width: 140px; }
+.dl-confirm { display: flex; flex-direction: column; gap: 12px; }
+.dl-confirm-item { padding: 0; }
+.dl-confirm-item > div:last-child { display: flex; flex-direction: column; min-width: 0; }
+.dl-basis { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.dl-basis legend { font-weight: 600; margin-bottom: 6px; padding: 0; }
+.dl-basis label, .dl-ack { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+.dl-ack input, .dl-basis input { margin-top: 3px; }
+.dl-foot { margin-top: 18px; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; }
+.dl-history summary { cursor: pointer; font-weight: 600; }
+.dl-history ul { padding-left: 18px; margin: 8px 0; }
+@media (max-width: 800px) { .dl-thumb { width: 80px; } .dl-search { flex-wrap: wrap; } }

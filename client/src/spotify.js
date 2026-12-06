@@ -62,23 +62,3 @@ export function matchSpotifyTrack(sp, songs) {
   return songs.find((t) => norm(t.title) === norm(sp.title) && ok(t))
     || songs.find((t) => strip(t.title) === strip(sp.title) && strip(t.title) !== '' && ok(t)) || null;
 }
-
-/**
- * Recognises a Spotify playlist share link or URI and returns its id. Only the id is extracted; nothing is fetched.
- * Accepts https://open.spotify.com/playlist/<id> (also /intl-xx/ and /embed/ forms, any ?si= tracking) and spotify:playlist:<id>.
- * @returns {{ok:true,id:string}|{ok:false,reason:string}}
- */
-export function parseSpotifyPlaylistLink(raw) {
-  const text = String(raw || '').trim();
-  if (!text) return { ok: false, reason: 'Paste a Spotify playlist link first.' };
-  const uri = /^spotify:playlist:([A-Za-z0-9]{22})$/.exec(text);
-  if (uri) return { ok: true, id: uri[1] };
-  let u;
-  try { u = new URL(text); } catch { return { ok: false, reason: 'That doesn’t look like a link.' }; }
-  if (u.protocol !== 'https:' || u.username || u.password) return { ok: false, reason: 'Use the https:// link from Spotify’s Share menu.' };
-  if (u.hostname === 'spotify.link' || u.hostname.endsWith('.spotify.link')) return { ok: false, reason: 'That is a short link. Open it, then copy the full open.spotify.com address.' };
-  if (u.hostname !== 'open.spotify.com') return { ok: false, reason: 'That isn’t a Spotify link.' };
-  const parts = u.pathname.split('/').filter(Boolean).filter((p, i) => !(i === 0 && (/^intl-[a-z]{2}(-[a-z]{2})?$/i.test(p) || p === 'embed')));
-  if (parts[0] !== 'playlist') return { ok: false, reason: 'That link isn’t for a playlist (albums, songs and artists aren’t supported).' };
-  return /^[A-Za-z0-9]{22}$/.test(parts[1] || '') ? { ok: true, id: parts[1] } : { ok: false, reason: 'That playlist link looks incomplete.' };
-}

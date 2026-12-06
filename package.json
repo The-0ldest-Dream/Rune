@@ -11,6 +11,6 @@
     "dev": "npm run dev -w client",
     "build": "npm run build -w client",
     "build:static": "npm run build -w client",
-    "test": "npm test -w client"
+    "test": "npm test -w client && node --test desktop/test/downloader.test.js desktop/test/manager.test.js"
   }
 }

@@ -55,3 +55,16 @@ test('settled: true only when everything is at the floor', () => {
   assert.equal(settled([0.04, 0.2]), false);
   assert.equal(settled([]), true);
 });
+
+import { spread, taper } from '../src/viz.js';
+test('spread: keeps the overall level, softens spikes, never leaves 0..1', () => {
+  const out = spread([0, 0, 1, 0, 0]);
+  assert.deepEqual(out, [0, 0.25, 0.5, 0.25, 0]);
+  assert.ok(spread([1, 1, 1]).every((v) => v === 1));
+  assert.equal(spread([]).length, 0);
+});
+test('taper: small at the ends, 1 in the middle, symmetric', () => {
+  const t = taper(9);
+  assert.ok(t[0] < 0.5 && t[8] < 0.5 && t[4] > 0.99);
+  for (let i = 0; i < 9; i++) assert.ok(Math.abs(t[i] - t[8 - i]) < 1e-12);
+});

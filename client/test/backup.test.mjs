@@ -40,3 +40,47 @@ test('weak match by title/artist/duration and rejects foreign files', async () =
   assert.equal(plan.summary.matched, 1);
   await assert.rejects(parseExport(new Blob(['{"hello":1}'])), /valid Rune backup/);
 });
+
+const audio = (n, len = 4000) => new Blob([Uint8Array.from({ length: len }, (_, i) => (i * n + 7) % 256)], { type: 'audio/mpeg' });
+const bytes = async (b) => new Uint8Array(await b.arrayBuffer());
+
+test('export with songs → import on an empty device restores the audio, lyrics and playlists', async () => {
+  const a = [rec('l:1', { blob: audio(3), art: png(3) }), rec('l:2', { blob: audio(5, 2500) }), rec('l:9', { kind: 'ghost' })];
+  const file = await buildExport({ records: a, covers: {}, profile: { name: 'Eun', username: 'e' }, playlists: [{ id: 'p', name: 'Mix', updatedAt: 1, trackIds: ['l:2', 'l:1'] }], stats: {}, lyrics: { 'l:1': { source: 'lrc', raw: '[00:01.00]hi' } } }, shrink, { withSongs: true });
+  const data = await parseExport(file);
+  assert.equal(data.audioBlobs.size, 2);
+  let n = 0;
+  const plan = await planImport(data, [], { uid: () => `new${++n}`, now: 5 });
+  assert.deepEqual(plan.summary, { matched: 0, missing: 1, playlists: 1, restored: 2 });
+  const [s1, s2, s3] = plan.created;
+  assert.deepEqual([s1.kind, s2.kind, s3.kind], ['local', 'local', 'ghost']);
+  assert.deepEqual(await bytes(s1.blob), await bytes(a[0].blob));       // exact audio bytes come back
+  assert.deepEqual(await bytes(s2.blob), await bytes(a[1].blob));
+  assert.equal(s1.fileName, 'l:1.mp3');
+  assert.equal(plan.lyrics[s1.id].raw, '[00:01.00]hi');
+  assert.deepEqual(plan.playlists[0].trackIds, [s2.id, s1.id]);
+});
+
+test('with songs: a faded placeholder on this device becomes a real song; songs already here keep their file', async () => {
+  const a = [rec('l:1', { blob: audio(3) }), rec('l:2', { blob: audio(5) })];
+  const data = await parseExport(await buildExport({ records: a, covers: {}, profile: {}, playlists: [], stats: {} }, shrink, { withSongs: true }));
+  const here = [{ ...rec('l:g', { kind: 'ghost' }), fp: a[0].fp, size: a[0].size }, { ...rec('l:h', { blob: audio(9) }), fp: a[1].fp }];
+  const plan = await planImport(data, here, { uid: () => 'u' });
+  const up = Object.fromEntries(plan.updated.map((r) => [r.id, r]));
+  assert.equal(up['l:g'].kind, 'local');
+  assert.deepEqual(await bytes(up['l:g'].blob), await bytes(a[0].blob));
+  assert.deepEqual(await bytes(up['l:h'].blob), await bytes(here[1].blob));   // untouched
+  assert.equal(plan.summary.restored, 1);
+});
+
+test('profile-only export is unchanged (no audio, plain gzip JSON) and a cut-off pack is rejected', async () => {
+  const a = [rec('l:1', { blob: audio(3) })];
+  const plain = await buildExport({ records: a, covers: {}, profile: {}, playlists: [], stats: {} }, shrink);
+  const d = await parseExport(plain);
+  assert.equal(d.audioBlobs, undefined); assert.ok(!('audio' in d));
+  assert.ok(plain.size < 3000);
+  const pack = await buildExport({ records: a, covers: {}, profile: {}, playlists: [], stats: {} }, shrink, { withSongs: true });
+  await assert.rejects(parseExport(pack.slice(0, pack.size - 100)), /incomplete/);
+  await assert.rejects(parseExport(new Blob(['RUNEPACK1junk'])), /valid Rune backup/);
+  await assert.rejects(parseExport(new Blob(['hello'])), /valid Rune backup/);
+});
