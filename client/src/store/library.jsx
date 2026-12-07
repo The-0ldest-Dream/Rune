@@ -223,7 +223,7 @@ export function LibraryProvider({ children }) {
     return n;
   }, [saveLyrics]);
 
-  const addFiles = useCallback(async (list, { quiet = false, force = true } = {}) => {
+  const addFiles = useCallback(async (list, { quiet = false, force = true, art: givenArt = null } = {}) => {
     keepStorage();
     const all = Array.from(list);
     const audio = all.filter((f) => f.type.startsWith('audio/') || AUDIO_RE.test(f.name));
@@ -249,7 +249,7 @@ export function LibraryProvider({ children }) {
         const ghostRecs = Array.from(recMap.current.values()).filter((r) => r.kind === 'ghost');
         const ghost = findMatch(ghostRecs, { fp, sigKey, duration }) || ghostRecs.find((g) => dupKeyOf(g) === dk);
         if (ghost) {
-          await putRecord({ ...ghost, kind: 'local', blob: f, fileName: f.name, size: f.size, fp, duration: duration || ghost.duration, art: tags.art || ghost.art }, false);
+          await putRecord({ ...ghost, kind: 'local', blob: f, fileName: f.name, size: f.size, fp, duration: duration || ghost.duration, art: tags.art || ghost.art || givenArt || undefined }, false);
           if (lyr) await saveLyrics(ghost.id, lyr);
           claimed++;
           dupKeys.add(dk);
@@ -262,7 +262,7 @@ export function LibraryProvider({ children }) {
           dupKeys.add(dk);
           await putRecord({
             id, kind: 'local', title, artist, albumArtist: tags.albumArtist || '', album: tags.album || '', trackNo: tags.trackNo || 0,
-            duration, art: tags.art, fileName: f.name, size: f.size, fp, sigKey, addedAt: Date.now() + added, blob: f,
+            duration, art: tags.art || givenArt || undefined, fileName: f.name, size: f.size, fp, sigKey, addedAt: Date.now() + added, blob: f,
           }, false);
           if (lyr) await saveLyrics(id, lyr);
         }
@@ -285,12 +285,12 @@ export function LibraryProvider({ children }) {
   }, [putRecord, refresh, saveLyrics, attachLrc, toast]);
 
   /** Fills a faded placeholder (a song known from a backup) with a real audio file. Its title, artist, cover, playlists and stats stay as they were. */
-  const fulfillMissing = useCallback(async (id, file) => {
+  const fulfillMissing = useCallback(async (id, file, { art = null } = {}) => {
     const ghost = recMap.current.get(id);
     if (!ghost || ghost.kind !== 'ghost') return false;
     const { duration } = await probeMedia(file, 'audio');
     if (!(duration > 0)) return false;                                           // not a playable audio file
-    await putRecord({ ...ghost, kind: 'local', blob: file, fileName: file.name, size: file.size, fp: fpOf(file.name, file.size), duration }, false);
+    await putRecord({ ...ghost, kind: 'local', blob: file, fileName: file.name, size: file.size, fp: fpOf(file.name, file.size), duration, art: ghost.art || art || undefined }, false);
     refresh();
     return true;
   }, [putRecord, refresh]);

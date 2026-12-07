@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { parseVideoLink, canonicalUrl, safeFileName, safeThumb, looksLikeM4a, isVideoId } = require('../downloader/validate');
+const { parseVideoLink, canonicalUrl, safeFileName, safeThumb, looksLikeM4a, isVideoId, thumbnailCandidates, looksLikeJpeg } = require('../downloader/validate');
 const { evaluateGate } = require('../downloader/gate');
 const { parseIsoDuration, normalize, searchVideos, videoDetails } = require('../downloader/youtube');
 const { buildArgv, parseProgress, classifyError, runJob, PINNED, toolStatus, installTool } = require('../downloader/ytdlp');
@@ -51,21 +51,26 @@ test('magic bytes: MP4/M4A accepted; programs, scripts, pages refused', () => {
 });
 
 const details = (o = {}) => ({ id: ID, title: 'T', channel: 'C', durationSec: 200, live: 'none', privacy: 'public', uploadStatus: 'processed', license: 'youtube', ageRestricted: false, ...o });
-const att = (o = {}) => ({ videoId: ID, basis: 'i-own-it', ack: true, note: '', ...o });
 
-test('gate: allows only with a specific, matching attestation; blocks everything restricted or unknown', () => {
-  assert.equal(evaluateGate({ details: details(), videoId: ID, attestation: att() }).allowed, true);
-  assert.equal(evaluateGate({ details: details({ license: 'creativeCommon' }), videoId: ID, attestation: att({ basis: 'licensed-for-download' }) }).licenseSignal, 'creativeCommon');
-  const blocked = (d, a, code) => { const r = evaluateGate({ details: d, videoId: ID, attestation: a }); assert.equal(r.allowed, false); assert.equal(r.code, code); };
-  blocked(null, att(), 'unknown');
-  blocked(details({ id: 'AAAAAAAAAAA' }), att(), 'unknown');
-  blocked(details({ live: 'live' }), att(), 'live'); blocked(details({ live: 'upcoming' }), att(), 'live'); blocked(details({ live: 'unknown' }), att(), 'live');
-  blocked(details({ privacy: 'private' }), att(), 'not-public'); blocked(details({ privacy: 'unlisted' }), att(), 'not-public'); blocked(details({ privacy: 'unknown' }), att(), 'not-public');
-  blocked(details({ ageRestricted: true }), att(), 'age-restricted');
-  blocked(details({ uploadStatus: 'uploaded' }), att(), 'not-ready');
-  blocked(details({ durationSec: 0 }), att(), 'no-duration'); blocked(details({ durationSec: 99999 }), att(), 'too-long');
-  blocked(details(), undefined, 'no-attestation'); blocked(details(), att({ ack: false }), 'no-ack'); blocked(details(), att({ ack: 'true' }), 'no-ack');
-  blocked(details(), att({ basis: 'because' }), 'bad-basis'); blocked(details(), att({ videoId: 'AAAAAAAAAAA' }), 'wrong-item');
+test('gate: allows public, processed, normal-length videos; blocks anything that needs a sign-in or is unknown', () => {
+  assert.equal(evaluateGate({ details: details(), videoId: ID }).allowed, true);
+  const blocked = (d, code) => { const r = evaluateGate({ details: d, videoId: ID }); assert.equal(r.allowed, false); assert.equal(r.code, code); };
+  blocked(null, 'unknown');
+  blocked(details({ id: 'AAAAAAAAAAA' }), 'unknown');
+  blocked(details({ live: 'live' }), 'live'); blocked(details({ live: 'upcoming' }), 'live'); blocked(details({ live: 'unknown' }), 'live');
+  blocked(details({ privacy: 'private' }), 'not-public'); blocked(details({ privacy: 'unlisted' }), 'not-public'); blocked(details({ privacy: 'unknown' }), 'not-public');
+  blocked(details({ ageRestricted: true }), 'age-restricted');
+  blocked(details({ uploadStatus: 'uploaded' }), 'not-ready');
+  blocked(details({ durationSec: 0 }), 'no-duration'); blocked(details({ durationSec: 99999 }), 'too-long');
+});
+
+test('cover thumbnails: only YouTube image URLs built from a valid id; JPEG check', () => {
+  const c = thumbnailCandidates(ID);
+  assert.equal(c[0].url, `https://i.ytimg.com/vi/${ID}/maxresdefault.jpg`); assert.equal(c[0].letterboxed, false);
+  assert.ok(c.slice(1).every((x) => x.letterboxed && x.url.startsWith('https://i.ytimg.com/vi/')));
+  assert.throws(() => thumbnailCandidates('../x'));
+  const jpg = Buffer.alloc(2000, 1); jpg[0] = 0xff; jpg[1] = 0xd8; jpg[2] = 0xff;
+  assert.equal(looksLikeJpeg(jpg), true); assert.equal(looksLikeJpeg(Buffer.from('<html>'.repeat(500))), false); assert.equal(looksLikeJpeg(Buffer.alloc(10)), false);
 });
 
 test('YouTube API: durations, normalising untrusted fields, search → details, error mapping', async () => {

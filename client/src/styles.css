@@ -822,7 +822,6 @@ body.mini-body { margin: 0; background: #000; overflow: hidden; }
 .ly-pop .seg button:disabled { opacity: .45; cursor: default; }
 .ly-field { display: flex; flex-direction: column; gap: 4px; }
 .ly-field select, .ly-svc input { background: rgba(255,255,255,.1); border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px; color: #fff; font: inherit; width: 100%; box-sizing: border-box; }
-.ly-field select option { color: #000; }
 .ly-status { margin: 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .ly-status.err { color: #ffb4a8; }
 .ly-pop p { margin: 0; }
@@ -880,3 +879,17 @@ body.mini-body { margin: 0; background: #000; overflow: hidden; }
 .miss-state { grid-column: 1 / -1; font-size: 12px; }
 .miss-state.added { color: var(--accent); } .miss-state.failed { color: #ffb4a8; }
 @media (max-width: 800px) { .miss-row { grid-template-columns: 1fr; } }
+
+.topbar-shuffle { width: 40px; height: 40px; flex: none; justify-content: center; background: var(--elev); border-radius: 50%; color: var(--text); }
+.topbar-shuffle:hover:not(:disabled) { background: var(--hover); color: var(--accent); }
+
+/* Dropdown lists (Equalizer preset, translate language, …): readable options instead of white-on-white rows */
+select { color-scheme: dark; }
+select option, select optgroup { background-color: var(--menu, #282828); color: var(--text, #fff); }
+
+/* lyrics with the English translation under each line (Original + English) */
+.lyrics .ly-tr { display: block; margin-top: .2em; font-size: .6em; font-weight: 600; line-height: 1.25; opacity: .8; transform: none; }
+.lyrics.v-card .ly-tr { font-size: .72em; }
+.lyrics.has-tr .ly-line { margin-bottom: .8em; }
+.lyrics.v-card.has-tr .ly-line { margin-bottom: 14px; }
+.dl-embed { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; margin: 0 0 12px; } .dl-embed input { margin-top: 3px; }

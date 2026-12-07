@@ -3,7 +3,7 @@
 //  • pack ("with songs"): the same data plus the audio files, written as one file: RUNEPACK1 | u32 header length | gzip(JSON header) | audio bytes…
 //    The audio is appended as Blob parts, so a big library is never loaded into memory, and read back with slice().
 // Songs are matched across devices by file fingerprint (name + size) or, failing that, by title/artist/duration.
-import { blobToDataURL, cheapKey, dataURLToBlob, findMatch, shrinkImage } from '../util.js';
+import { blobToDataURL, cheapKey, dataURLToBlob, findMatch } from '../util.js';
 
 const MAGIC = 'rune-backup';
 const PACK = 'RUNEPACK1';
@@ -26,7 +26,10 @@ async function gunzip(buf) {
  * @param {{records:any[], covers:Record<string,Blob|'none'>, profile:any, playlists:any[], stats:any}} src
  * @returns {Promise<Blob>} compressed backup file
  */
-export async function buildExport({ records, covers, profile, playlists, stats, daily = {}, theme = null, lyrics = {} }, shrink = shrinkImage, { withSongs = false } = {}) {
+/** Covers go into the backup byte-for-byte: no resizing, no re-compression. */
+const keepOriginal = async (blob) => blob;
+
+export async function buildExport({ records, covers, profile, playlists, stats, daily = {}, theme = null, lyrics = {} }, shrink = keepOriginal, { withSongs = false } = {}) {
   const images = [], seen = new Map();
   const addImage = async (blob, max) => {
     if (!blob || blob === 'none') return null;

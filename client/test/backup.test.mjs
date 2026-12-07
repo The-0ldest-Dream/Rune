@@ -84,3 +84,15 @@ test('profile-only export is unchanged (no audio, plain gzip JSON) and a cut-off
   await assert.rejects(parseExport(new Blob(['RUNEPACK1junk'])), /valid Rune backup/);
   await assert.rejects(parseExport(new Blob(['hello'])), /valid Rune backup/);
 });
+
+test('covers are stored in the backup exactly as they are: same bytes, no resizing or re-compression', async () => {
+  const big = new Blob([Uint8Array.from({ length: 900_000 }, (_, i) => (i * 7 + 3) % 251)], { type: 'image/jpeg' });   // a large cover, far over the old 320px/150KB limits
+  const cover = new Blob([Uint8Array.from({ length: 400_000 }, (_, i) => (i * 11) % 253)], { type: 'image/png' });
+  const a = [rec('l:1', { art: big })];
+  const file = await buildExport({ records: a, covers: { 'album:x': cover, 'song:l:1': 'none' }, profile: { name: 'E', avatar: cover }, playlists: [], stats: {} });   // default settings, no custom shrink
+  const data = await parseExport(file);
+  const plan = await planImport(data, [], { uid: () => 'n1', now: 1 });
+  assert.deepEqual(await bytes(plan.created[0].art), await bytes(big));
+  assert.deepEqual(await bytes(Object.values(plan.covers).find((v) => v && v !== 'none')), await bytes(cover));
+  assert.equal(plan.created[0].art.type, 'image/jpeg');
+});

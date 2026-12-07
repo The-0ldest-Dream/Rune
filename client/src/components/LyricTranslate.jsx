@@ -28,10 +28,11 @@ export function useLyricTranslation(trackId, rec, parsed) {
   // A different song (or different lyrics) starts again from the original text.
   useEffect(() => { ac.current?.abort(); setSt({ mode: 'orig', status: 'idle', lines: null, progress: 0, error: '' }); return () => ac.current?.abort(); }, [key]);
 
-  const run = async () => {
+  const run = async (want) => {
+    want = want === 'en' ? 'en' : 'both';                 // 'both' = original line with the English line under it
     if (!parsed || !provider) return;
     const ck = `${key}|${source}|${svc || provider.name}`;
-    if (cache.has(ck)) { setSt({ mode: 'en', status: 'ready', lines: cache.get(ck), progress: 1, error: '' }); return; }
+    if (cache.has(ck)) { setSt({ mode: want, status: 'ready', lines: cache.get(ck), progress: 1, error: '' }); return; }
     ac.current?.abort();
     const c = (ac.current = new AbortController());
     setSt({ mode: 'orig', status: 'working', lines: null, progress: 0, error: '' });
@@ -44,7 +45,7 @@ export function useLyricTranslation(trackId, rec, parsed) {
       const lines = await translateLines(texts, prov, { source: src, signal: c.signal, onProgress: (p) => !c.signal.aborted && setSt((s) => ({ ...s, progress: p })) });
       if (c.signal.aborted) return;
       cache.set(ck, lines);
-      setSt({ mode: 'en', status: 'ready', lines, progress: 1, error: '', via: prov.name });
+      setSt({ mode: want, status: 'ready', lines, progress: 1, error: '', via: prov.name });
     } catch (e) {
       if (e?.name === 'AbortError' || c.signal.aborted) return;
       setSt({ mode: 'orig', status: 'error', lines: null, progress: 0, error: e?.message || 'Couldn’t translate these lyrics.' });
@@ -58,7 +59,7 @@ export function useLyricTranslation(trackId, rec, parsed) {
   }, [auto, key, parsed, provider, st.status, st.mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const setAuto = (v) => { setAutoState(v); store(AUTO_KEY, v ? '1' : ''); tried.current.clear(); };
   const setEmail = (v) => { setEmailState(v); store(MAIL_KEY, v); };
-  const setMode = (m) => { if (m === 'orig') setSt((s) => ({ ...s, mode: 'orig' })); else if (st.lines) setSt((s) => ({ ...s, mode: 'en' })); else run(); };
+  const setMode = (m) => { if (m === 'orig') setSt((s) => ({ ...s, mode: 'orig' })); else if (st.lines) setSt((s) => ({ ...s, mode: m })); else run(m); };
   const setSource = (v) => { setSourceState(v); store(SRC_KEY, v === 'auto' ? '' : v); setSt((s) => ({ mode: 'orig', status: 'idle', lines: null, progress: 0, error: '' })); };
   const setService = (url) => { setSvcState(url); store(URL_KEY, url); setSt({ mode: 'orig', status: 'idle', lines: null, progress: 0, error: '' }); };
   return { st, source, setSource, svc, setService, provider, setMode, run, auto, setAuto, email, setEmail };
@@ -86,11 +87,12 @@ export function TranslateControl({ tr }) {
   };
   return (
     <div className="ly-tools" ref={box}>
-      <IconButton icon="translate" size={18} label="Translate lyrics to English" active={st.mode === 'en' || open} onClick={() => setOpen(!open)} />
+      <IconButton icon="translate" size={18} label="Translate lyrics to English" active={st.mode !== 'orig' || open} onClick={() => setOpen(!open)} />
       {open && (
         <div className="ly-pop" role="dialog" aria-label="Translate lyrics">
           <div className="seg" role="group" aria-label="Lyrics language">
             <button type="button" className={st.mode === 'orig' ? 'on' : ''} onClick={() => tr.setMode('orig')}>Original</button>
+            <button type="button" className={st.mode === 'both' ? 'on' : ''} disabled={st.status === 'working'} onClick={() => tr.setMode('both')}>Both</button>
             <button type="button" className={st.mode === 'en' ? 'on' : ''} disabled={st.status === 'working'} onClick={() => tr.setMode('en')}>English</button>
           </div>
           <label className="ly-field"><span>Song language</span>
@@ -98,7 +100,7 @@ export function TranslateControl({ tr }) {
           </label>
           {st.status === 'working' && <p className="ly-status" role="status"><span className="spinner" /> Translating… {Math.round(st.progress * 100)}%</p>}
           {st.status === 'error' && <p className="ly-status err" role="alert">{st.error} <button type="button" className="link-btn" onClick={tr.run}>Try again</button></p>}
-          {st.status === 'ready' && st.mode === 'en' && <p className="ly-status">Showing the English translation. The original is kept.</p>}
+          {st.status === 'ready' && st.mode !== 'orig' && <p className="ly-status">{st.mode === 'both' ? 'Each line is followed by its English translation.' : 'Showing the English translation only.'} The original is kept.</p>}
           <label className="ly-auto"><input type="checkbox" checked={tr.auto} onChange={(e) => tr.setAuto(e.target.checked)} /> <span>Translate automatically <span className="muted">(skips lyrics already in English)</span></span></label>
           <p className="muted small">
             {tr.svc ? `The lyric text (not the song’s title or artist) is sent to ${host} to be translated.`

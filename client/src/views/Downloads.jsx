@@ -1,18 +1,11 @@
-// Downloads: search YouTube and save the AUDIO of a video you are allowed to download, straight into your library.
+// Downloads: search YouTube and save the AUDIO of a video straight into your library.
 // Only the Windows app can do this (it runs a small program on the computer); the web version and Android explain why.
-// Every download needs a specific confirmation from you; Rune cannot verify rights and blocks what it can detect as restricted.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useLibrary } from '../store/library.jsx';
-import { Icon, IconButton } from '../components/ui.jsx';
+import { Icon } from '../components/ui.jsx';
+import { fetchCover, getEmbedCovers, useEmbedCovers } from '../cover.js';
 
 const api = () => (typeof window !== 'undefined' ? window.runeDesktop?.downloader : undefined);
-const BASES = [
-  ['i-own-it', 'I own it (I made it or hold the rights)'],
-  ['i-have-permission', 'I have the owner’s permission'],
-  ['licensed-for-download', 'It’s licensed for download'],
-  ['public-domain', 'It’s in the public domain'],
-];
 const fmtDur = (s) => { const m = Math.floor(s / 60), x = Math.floor(s % 60); return s >= 3600 ? `${Math.floor(s / 3600)}:${String(m % 60).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`; };
 
 function useDownloader() {
@@ -33,7 +26,8 @@ function useDownloader() {
         const r = await a.take(e.jobId);
         if (r?.ok) {
           const file = new File([r.data], r.name, { type: 'audio/mp4' });
-          const added = await libRef.current.addFiles([file], { quiet: true });
+          const art = getEmbedCovers() && e.videoId ? await fetchCover(a, e.videoId) : null;     // "Embed covers": the video's thumbnail becomes the song's cover
+          const added = await libRef.current.addFiles([file], { quiet: true, art });
           setJobs((j) => ({ ...j, [e.jobId]: { ...j[e.jobId], phase: added ? 'added' : 'exists' } }));
           libRef.current.toast(added ? `Added “${r.name.replace(/\.m4a$/, '')}” to your library.` : 'That song is already in your library.');
         } else setJobs((j) => ({ ...j, [e.jobId]: { ...j[e.jobId], phase: 'failed', message: r?.message || 'Couldn’t save the file.' } }));
@@ -49,31 +43,6 @@ function useDownloader() {
 
 function Thumb({ src, title }) {
   return src ? <img className="dl-thumb" src={src} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <div className="dl-thumb dl-thumb-empty" aria-hidden="true"><Icon name="music" size={22} /></div>;
-}
-
-function ConfirmDialog({ item, onClose, onConfirm, error }) {
-  const [basis, setBasis] = useState('');
-  const [ack, setAck] = useState(false);
-  const [note, setNote] = useState('');
-  useEffect(() => { const k = (e) => e.key === 'Escape' && onClose(); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
-  return createPortal(
-    <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal wide dl-confirm" role="dialog" aria-modal="true" aria-labelledby="dl-confirm-title">
-        <IconButton icon="close" label="Close" className="modal-x" onClick={onClose} />
-        <h2 id="dl-confirm-title">Before you download</h2>
-        <div className="dl-row dl-confirm-item"><Thumb src={item.thumb} /><div><strong>{item.title}</strong><span className="muted">{item.channel} · {fmtDur(item.durationSec)}</span></div></div>
-        <p className="muted small">Rune can’t check who owns this or whether you’re allowed to download it, and saving audio from YouTube may also go against YouTube’s Terms of Service. Only continue if you’re entitled to this file.</p>
-        {item.license === 'creativeCommon' && <p className="muted small">YouTube marks this video as Creative Commons. That doesn’t always cover the music in it.</p>}
-        <fieldset className="dl-basis"><legend>Why are you allowed to download it?</legend>
-          {BASES.map(([v, label]) => <label key={v}><input type="radio" name="basis" value={v} checked={basis === v} onChange={() => setBasis(v)} /> {label}</label>)}
-        </fieldset>
-        <label className="dl-ack"><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} /> <span>I confirm I’m allowed to download the audio of “{item.title}” by {item.channel}, and I’m responsible for how I use it.</span></label>
-        <label className="ly-field"><span className="muted small">Note (optional, kept in your download history on this computer)</span><input type="text" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. my own upload, or a licence link" /></label>
-        {error && <p className="form-error" role="alert">{error}</p>}
-        <div className="row end"><button className="btn ghost" onClick={onClose}>Cancel</button>
-          <button className="btn" disabled={!basis || !ack} onClick={() => onConfirm({ videoId: item.id, basis, ack: true, note })}>Download audio</button></div>
-      </div>
-    </div>, document.body);
 }
 
 function Setup({ dl }) {
@@ -106,7 +75,8 @@ function Setup({ dl }) {
 
 function Results({ dl }) {
   const [q, setQ] = useState(''); const [items, setItems] = useState(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
-  const [pick, setPick] = useState(null); const [startErr, setStartErr] = useState('');
+  const [startErr, setStartErr] = useState('');
+  const [embed, setEmbed] = useEmbedCovers();
   const lib = useLibrary();
   const search = async (e) => {
     e?.preventDefault(); if (!q.trim()) return;
@@ -115,9 +85,10 @@ function Results({ dl }) {
     setBusy(false);
     if (r?.ok) setItems(r.items); else { setItems(null); setErr(r?.message || 'Search failed.'); }
   };
-  const start = async (att) => {
-    const r = await api().start(pick.id, att);
-    if (r?.ok) { setPick(null); setStartErr(''); lib.toast('Downloading…'); dl.refresh(); } else setStartErr(r?.message || 'Couldn’t start.');
+  const start = async (v) => {
+    setStartErr('');
+    const r = await api().start(v.id);
+    if (r?.ok) { lib.toast(`Downloading “${v.title}”…`); dl.refresh(); } else setStartErr(r?.message || 'Couldn’t start.');
   };
   const busyNow = dl.status.busy || Object.values(dl.jobs).some((j) => j.phase === 'downloading');
   return (
@@ -126,7 +97,9 @@ function Results({ dl }) {
         <div className="dl-searchbox"><Icon name="search" size={18} /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search YouTube, or paste a video link" aria-label="Search YouTube" /></div>
         <button className="btn" type="submit" disabled={busy || !q.trim()}>{busy ? 'Searching…' : 'Search'}</button>
       </form>
+      <label className="dl-embed"><input type="checkbox" checked={embed} onChange={(e) => setEmbed(e.target.checked)} /> <span>Embed covers <span className="muted small">(use the video’s thumbnail as the song’s cover)</span></span></label>
       {err && <p className="form-error" role="alert">{err}</p>}
+      {startErr && <p className="form-error" role="alert">{startErr}</p>}
       {items && !items.length && <p className="muted">No results. Try different words.</p>}
       {items?.length > 0 && (
         <ul className="dl-results">
@@ -136,12 +109,11 @@ function Results({ dl }) {
               <div className="dl-meta"><strong title={v.title}>{v.title}</strong>
                 <span className="muted">{v.channel} · {fmtDur(v.durationSec)}{v.license === 'creativeCommon' && <span className="dl-badge">Creative Commons</span>}</span></div>
               {v.ageRestricted ? <span className="muted small">Not available</span>
-                : <button className="btn ghost" disabled={busyNow} onClick={() => { setStartErr(''); setPick(v); }}><Icon name="download" size={16} /> Audio</button>}
+                : <button className="btn ghost" disabled={busyNow} onClick={() => start(v)}><Icon name="download" size={16} /> Audio</button>}
             </li>
           ))}
         </ul>
       )}
-      {pick && <ConfirmDialog item={pick} error={startErr} onClose={() => setPick(null)} onConfirm={start} />}
     </>
   );
 }
@@ -195,7 +167,7 @@ export default function DownloadsPage() {
       {!supported || (dl.status && !dl.status.platformOk) ? <Unavailable />
         : !dl.status ? <p className="muted">Loading…</p>
         : <>
-          <p className="muted">Search YouTube and save the audio of videos you’re allowed to download. Songs land in Device files like any other.</p>
+          <p className="muted">Search YouTube and save a video’s audio straight into your library. Songs land in Device files like any other.</p>
           {!ready && <Setup dl={dl} />}
           {ready && <Results dl={dl} />}
           <Jobs jobs={dl.jobs} />

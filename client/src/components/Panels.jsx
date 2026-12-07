@@ -166,6 +166,7 @@ function LyricsBody({ lyr, variant = 'panel' }) {
   const small = variant === 'card';
   const tr = useLyricTranslation(current?.id, state.rec, parsed);
   const english = tr.st.mode === 'en' && tr.st.lines;
+  const both = tr.st.mode === 'both' && tr.st.lines;
 
   useEffect(() => {
     const el0 = box.current;
@@ -200,21 +201,24 @@ function LyricsBody({ lyr, variant = 'panel' }) {
   return (
     <div className="ly-wrap">
       <TranslateControl tr={tr} />
-      <div className={`lyrics v-${variant} ${parsed.synced ? 'synced' : 'plain'}`} ref={box}
+      <div className={`lyrics v-${variant} ${parsed.synced ? 'synced' : 'plain'} ${both ? 'has-tr' : ''}`} ref={box}
         onWheel={() => { manual.current = Date.now(); }} onTouchMove={() => { manual.current = Date.now(); }}>
         {parsed.lines.map((l, i) => {
           const on = i === active;
           const dist = Math.abs(i - active);
           const style = parsed.synced && active >= 0 ? { '--d': dist, ...(on ? { '--sweep': lineProgress(parsed.lines, i, time).toFixed(3) } : null) } : undefined;
           const text = english ? (tr.st.lines[i] || l.text) : l.text;
+          const t2 = both ? (tr.st.lines[i] || '').trim() : '';
+          const extra = t2 && t2.toLowerCase() !== String(l.text || '').trim().toLowerCase() ? t2 : '';
           return (
             <p key={i} data-i={i} data-d={style ? Math.min(4, dist) : undefined} style={style} className={`ly-line ${on ? 'active' : ''} ${!l.text ? 'gap' : ''}`}
               onClick={parsed.synced ? () => { manual.current = 0; seek(l.t); } : undefined}>
               <span className="ly-text">{text || '\u00a0'}</span>
+              {extra && <span className="ly-tr">{extra}</span>}
             </p>
           );
         })}
-        <p className="ly-source">Lyrics {SOURCES[state.rec.source] || ''}{parsed.synced ? ' · synced' : ''}{english ? ' · translated to English' : ''}</p>
+        <p className="ly-source">Lyrics {SOURCES[state.rec.source] || ''}{parsed.synced ? ' · synced' : ''}{english || both ? ' · translated to English' : ''}</p>
       </div>
     </div>
   );

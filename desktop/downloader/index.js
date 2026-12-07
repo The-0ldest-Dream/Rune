@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const crypto = require('node:crypto');
 const childProcess = require('node:child_process');
-const { parseVideoLink, isVideoId, safeFileName } = require('./validate');
+const { parseVideoLink, isVideoId, safeFileName, thumbnailCandidates, looksLikeJpeg } = require('./validate');
 const { evaluateGate } = require('./gate');
 const yt = require('./youtube');
 const dl = require('./ytdlp');
@@ -93,7 +93,7 @@ function registerDownloader({ app, ipcMain, safeStorage, net, getWindow, platfor
     } finally { installing = false; }
   });
 
-  handle('dl:start', async (videoId, attestation) => {
+  handle('dl:start', async (videoId) => {
     if (!platformOk) return { ok: false, message: 'Downloading is only available in the Windows app.' };
     if (!isVideoId(videoId)) return { ok: false, message: 'That isn’t a valid video.' };
     if (active) return { ok: false, message: 'One download at a time — wait for the current one to finish.' };
@@ -102,7 +102,7 @@ function registerDownloader({ app, ipcMain, safeStorage, net, getWindow, platfor
     const tool = await tools.toolStatus(binDir);
     if (!tool.ready) return { ok: false, message: 'Install the audio tool first.' };
     const [details] = await yt.videoDetails(fetchFn, key, [videoId]);                      // fresh, from the official API, never from the renderer
-    const gate = evaluateGate({ details, videoId, attestation });
+    const gate = evaluateGate({ details, videoId });
     if (!gate.allowed) return { ok: false, blocked: true, message: gate.reason };
 
     const jobId = crypto.randomBytes(8).toString('hex');
@@ -111,12 +111,12 @@ function registerDownloader({ app, ipcMain, safeStorage, net, getWindow, platfor
     const controller = new AbortController();
     const job = { jobId, videoId, details, stagingDir, controller, status: 'downloading', name: safeFileName(details.channel, details.title, videoId) };
     jobs.set(jobId, job); active = job;
-    emit({ jobId, phase: 'downloading', percent: null, title: details.title });
-    const record = (status) => addHistory({ at: new Date().toISOString(), videoId, title: details.title, channel: details.channel, basis: gate.basis, license: gate.licenseSignal, tool: tools.PINNED.version, status }).catch(() => {});
-    tools.runJob({ binary: tool.file, stagingDir, tempDir: tmpDir, jobId, videoId, signal: controller.signal, onProgress: (p) => emit({ jobId, title: details.title, ...p }) }).then(async (r) => {
+    emit({ jobId, videoId, phase: 'downloading', percent: null, title: details.title });
+    const record = (status) => addHistory({ at: new Date().toISOString(), videoId, title: details.title, channel: details.channel, tool: tools.PINNED.version, status }).catch(() => {});
+    tools.runJob({ binary: tool.file, stagingDir, tempDir: tmpDir, jobId, videoId, signal: controller.signal, onProgress: (p) => emit({ jobId, videoId, title: details.title, ...p }) }).then(async (r) => {
       active = null;
-      if (r.ok) { job.status = 'done'; job.filePath = r.filePath; emit({ jobId, phase: 'done', percent: 100, title: details.title }); await record('downloaded'); setTimeout(() => { if (jobs.get(jobId)?.status === 'done') { cleanup(job); jobs.delete(jobId); } }, 10 * 60000).unref?.(); }
-      else { job.status = r.cls === 'cancelled' ? 'cancelled' : 'failed'; emit({ jobId, phase: job.status, message: r.message, cls: r.cls, title: details.title }); await record(r.cls); await cleanup(job); jobs.delete(jobId); }
+      if (r.ok) { job.status = 'done'; job.filePath = r.filePath; emit({ jobId, videoId, phase: 'done', percent: 100, title: details.title }); await record('downloaded'); setTimeout(() => { if (jobs.get(jobId)?.status === 'done') { cleanup(job); jobs.delete(jobId); } }, 10 * 60000).unref?.(); }
+      else { job.status = r.cls === 'cancelled' ? 'cancelled' : 'failed'; emit({ jobId, videoId, phase: job.status, message: r.message, cls: r.cls, title: details.title }); await record(r.cls); await cleanup(job); jobs.delete(jobId); }
     });
     return { ok: true, jobId };
   });
@@ -129,6 +129,21 @@ function registerDownloader({ app, ipcMain, safeStorage, net, getWindow, platfor
     const data = await fsp.readFile(j.filePath);
     jobs.delete(jobId); await cleanup(j);
     return { ok: true, name: j.name, data };
+  });
+
+  // The video's thumbnail, to use as the song's cover. Fetched here (no browser CORS limits), from YouTube's image host only.
+  handle('dl:cover', async (videoId) => {
+    if (!isVideoId(videoId)) return { ok: false, message: 'That isn’t a valid video.' };
+    for (const c of thumbnailCandidates(videoId)) {
+      try {
+        const res = await fetchFn(c.url);
+        if (!res.ok) continue;
+        const data = Buffer.from(await res.arrayBuffer());
+        if (data.length > 4 * 1024 * 1024 || !looksLikeJpeg(data)) continue;
+        return { ok: true, data, letterboxed: c.letterboxed };
+      } catch { /* try the next size */ }
+    }
+    return { ok: false, message: 'No cover found.' };
   });
 
   handle('dl:history', async () => ({ ok: true, items: (await readHistory()).slice(0, 50) }));

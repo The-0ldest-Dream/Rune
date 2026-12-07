@@ -25,7 +25,6 @@ function harness({ platform = 'win32', encryption = true, apiItem, tool } = {}) 
   const call = (ch, ...a) => handlers.get(ch)(good, ...a);
   return { call, handlers, sent, urls, userData, good };
 }
-const att = (o = {}) => ({ videoId: ID, basis: 'i-own-it', ack: true, note: '', ...o });
 const waitFor = async (fn) => { for (let i = 0; i < 100; i++) { const v = fn(); if (v) return v; await new Promise((r) => setTimeout(r, 20)); } throw new Error('timeout'); };
 
 test('every channel refuses callers that are not the Rune app page', async () => {
@@ -34,7 +33,7 @@ test('every channel refuses callers that are not the Rune app page', async () =>
     await assert.rejects(h.handlers.get(ch)({ senderFrame: { url: 'https://evil.example/' } }, 'x'), /blocked/, ch);
     await assert.rejects(h.handlers.get(ch)({ senderFrame: null }, 'x'), /blocked/, ch);
   }
-  assert.deepEqual([...h.handlers.keys()].sort(), ['dl:cancel', 'dl:clearKey', 'dl:history', 'dl:prepareTool', 'dl:search', 'dl:setKey', 'dl:start', 'dl:status', 'dl:take']);
+  assert.deepEqual([...h.handlers.keys()].sort(), ['dl:cancel', 'dl:clearKey', 'dl:cover', 'dl:history', 'dl:prepareTool', 'dl:search', 'dl:setKey', 'dl:start', 'dl:status', 'dl:take']);
 });
 
 test('API key: validated, encrypted at rest, never returned to the page, removable', async () => {
@@ -66,24 +65,37 @@ test('search: needs a key; accepts text or a single YouTube link; returns only t
   assert.equal((await h.call('dl:search', { q: 1 })).ok, false);
 });
 
-test('start: needs key, tool, valid id, attestation; one at a time; full flow ends with a file the page can take once', async () => {
+test('start: needs key, tool and a valid id; one at a time; full flow ends with a file the page can take once', async () => {
   const h = harness();
-  assert.equal((await h.call('dl:start', ID, att())).message, 'Add your YouTube API key first.');
+  assert.equal((await h.call('dl:start', ID)).message, 'Add your YouTube API key first.');
   await h.call('dl:setKey', GOOD_KEY);
-  assert.equal((await h.call('dl:start', '../../etc', att())).ok, false);
-  assert.equal((await h.call('dl:start', ID, undefined)).blocked, true);
-  assert.equal((await h.call('dl:start', ID, att({ ack: false }))).blocked, true);
-  assert.equal((await h.call('dl:start', ID, att({ basis: 'nope' }))).blocked, true);
-  assert.equal(h.sent.length, 0);                                                      // nothing started for any blocked request
-  const r = await h.call('dl:start', ID, att());
+  assert.equal((await h.call('dl:start', '../../etc')).ok, false);
+  assert.equal((await h.call('dl:start', 'x'.repeat(11) + '; rm -rf')).ok, false);
+  assert.equal(h.sent.length, 0);                                                      // nothing started for an invalid request
+  const r = await h.call('dl:start', ID);
   assert.equal(r.ok, true); assert.match(r.jobId, /^[a-f0-9]{16}$/);
   await waitFor(() => h.sent.find(([, p]) => p.phase === 'done'));
+  assert.ok(h.sent.every(([, p]) => p.videoId === ID));                                // events say which video they are about
   const taken = await h.call('dl:take', r.jobId);
   assert.equal(taken.ok, true); assert.equal(taken.name, 'Me - My Song.m4a'); assert.equal(taken.data.length, 20000);
   assert.equal((await h.call('dl:take', r.jobId)).ok, false);                          // a job can only be taken once
   assert.deepEqual(fs.readdirSync(path.join(h.userData, 'downloader', 'staging')), []); // staging cleaned
   const hist = (await h.call('dl:history')).items;
-  assert.equal(hist[0].status, 'downloaded'); assert.equal(hist[0].basis, 'i-own-it'); assert.ok(!JSON.stringify(hist).includes('AIza'));
+  assert.equal(hist[0].status, 'downloaded'); assert.equal(hist[0].title, 'My Song'); assert.ok(!JSON.stringify(hist).includes('AIza'));
+});
+
+test('cover: fetched from YouTube image URLs only, best size first, falls back, rejects non-JPEG', async () => {
+  const jpg = Buffer.alloc(3000, 5); jpg[0] = 0xff; jpg[1] = 0xd8; jpg[2] = 0xff;
+  const asked = [];
+  const net = { fetch: async (url) => { asked.push(url); if (url.includes('maxres')) return { ok: false, status: 404 }; if (url.includes('sddefault')) return { ok: true, arrayBuffer: async () => Buffer.from('<html>'.repeat(600)) }; return { ok: true, arrayBuffer: async () => jpg }; } };
+  const h = harness(); // reuse the registered handlers but swap the network
+  const h2 = (() => { const handlers = new Map(); registerDownloader({ app: { getPath: () => fs.mkdtempSync(path.join(os.tmpdir(), 'rune-c-')), on() {} }, ipcMain: { handle: (c, f) => handlers.set(c, f) }, safeStorage: {}, net, getWindow: () => null, platform: 'win32', tools: {} }); return handlers; })();
+  const r = await h2.get('dl:cover')(h.good, ID);
+  assert.equal(r.ok, true); assert.equal(r.letterboxed, true); assert.equal(r.data.length, 3000);
+  assert.deepEqual(asked.map((u) => u.split('/').pop()), ['maxresdefault.jpg', 'sddefault.jpg', 'hqdefault.jpg']);
+  assert.equal((await h2.get('dl:cover')(h.good, '../x')).ok, false);
+  const none = (() => { const handlers = new Map(); registerDownloader({ app: { getPath: () => fs.mkdtempSync(path.join(os.tmpdir(), 'rune-c-')), on() {} }, ipcMain: { handle: (c, f) => handlers.set(c, f) }, safeStorage: {}, net: { fetch: async () => { throw new Error('offline'); } }, getWindow: () => null, platform: 'win32', tools: {} }); return handlers; })();
+  assert.equal((await none.get('dl:cover')(h.good, ID)).ok, false);
 });
 
 test('start: restricted videos are blocked by the gate using fresh API data, before any process starts', async () => {
@@ -96,7 +108,7 @@ test('start: restricted videos are blocked by the gate using fresh API data, bef
   ]) {
     const h = harness({ tool: tools, apiItem: { id: ID, ...item } });
     await h.call('dl:setKey', GOOD_KEY);
-    const r = await h.call('dl:start', ID, att());
+    const r = await h.call('dl:start', ID);
     assert.equal(r.ok, false, name); assert.equal(r.blocked, true, name); assert.match(r.message, code, name);
   }
   assert.equal(started, 0);
@@ -106,11 +118,11 @@ test('non-Windows and missing tool: refuses cleanly', async () => {
   const mac = harness({ platform: 'darwin' });
   await mac.call('dl:setKey', GOOD_KEY);
   assert.equal((await mac.call('dl:status')).platformOk, false);
-  assert.match((await mac.call('dl:start', ID, att())).message, /Windows/);
+  assert.match((await mac.call('dl:start', ID)).message, /Windows/);
   assert.match((await mac.call('dl:prepareTool')).message, /Windows/);
   const noTool = harness({ tool: { PINNED: dl.PINNED, toolStatus: async () => ({ ready: false, version: '1' }), installTool: async () => ({ ok: false }), killTree() {}, runJob: async () => { throw new Error('must not run'); } } });
   await noTool.call('dl:setKey', GOOD_KEY);
-  assert.match((await noTool.call('dl:start', ID, att())).message, /Install the audio tool/);
+  assert.match((await noTool.call('dl:start', ID)).message, /Install the audio tool/);
 });
 
 test('a second download is refused while one is running; cancel stops it and cleans up', async () => {
@@ -119,13 +131,13 @@ test('a second download is refused while one is running; cancel stops it and cle
     runJob: ({ signal }) => new Promise((resolve) => { release = () => resolve({ ok: false, cls: 'cancelled', message: 'Cancelled.' }); signal.addEventListener('abort', release); }) };
   const h = harness({ tool: tools });
   await h.call('dl:setKey', GOOD_KEY);
-  const r = await h.call('dl:start', ID, att());
+  const r = await h.call('dl:start', ID);
   assert.equal(r.ok, true);
-  assert.match((await h.call('dl:start', ID, att())).message, /One download at a time/);
+  assert.match((await h.call('dl:start', ID)).message, /One download at a time/);
   await h.call('dl:cancel', r.jobId);
   await waitFor(() => h.sent.find(([, p]) => p.phase === 'cancelled'));
   assert.equal((await h.call('dl:take', r.jobId)).ok, false);
-  const again = await h.call('dl:start', ID, att());                                   // the slot is free again
+  const again = await h.call('dl:start', ID);                                   // the slot is free again
   assert.equal(again.ok, true);
   release();
 });

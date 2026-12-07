@@ -127,8 +127,11 @@ function useShortcuts() {
 
 function TopBar({ route }) {
   const lib = useLibrary();
+  const { shuffleAll } = usePlayer();
+  const playable = lib.tracks.filter((t) => !t.missing);
   return (
     <header className="topbar">
+      <IconButton icon="shuffle" size={20} className="topbar-shuffle" label="Shuffle all songs" disabled={!playable.length} onClick={() => shuffleAll(playable, 'Shuffle all')} />
       <SearchBox route={route} />
       <a className="profile-link" href="#/profile" aria-label="Profile" title={lib.profile.name || 'Profile'}>
         <Avatar url={lib.avatarUrl} name={lib.profile.name} size={40} />

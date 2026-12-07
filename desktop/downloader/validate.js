@@ -54,4 +54,12 @@ function looksLikeM4a(buf) {
   return buf.subarray(4, 8).toString('latin1') === 'ftyp';
 }
 
-module.exports = { isVideoId, parseVideoLink, canonicalUrl, safeThumb, safeFileName, looksLikeM4a, ID_RE };
+/** Thumbnail URLs to try, best first. 4:3 ones carry black bars above and below the picture, which the page crops away. */
+function thumbnailCandidates(id) {
+  if (!isVideoId(id)) throw new Error('bad video id');
+  const base = `https://i.ytimg.com/vi/${id}`;
+  return [{ url: `${base}/maxresdefault.jpg`, letterboxed: false }, { url: `${base}/sddefault.jpg`, letterboxed: true }, { url: `${base}/hqdefault.jpg`, letterboxed: true }];
+}
+const looksLikeJpeg = (buf) => !!buf && buf.length > 1000 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+
+module.exports = { thumbnailCandidates, looksLikeJpeg, isVideoId, parseVideoLink, canonicalUrl, safeThumb, safeFileName, looksLikeM4a, ID_RE };
