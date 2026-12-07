@@ -149,21 +149,22 @@ The translate button in the lyrics views translates lyrics to English only when 
 
 ## Downloads (Windows app only)
 
-The Downloads page searches YouTube and saves the **audio** of a video as a normal library song. It runs only in the Windows app, because it needs a small program on your computer; the web version and Android show an explanation.
+The Downloads page searches YouTube and saves the **audio** of a video straight into your library. It runs only in the Windows app, because it needs a small program on your computer; the web version and Android show an explanation.
 
 - **Your own YouTube API key.** Create a free key for the "YouTube Data API v3" in the Google Cloud Console and paste it in. It is stored encrypted on your computer (Windows DPAPI via Electron `safeStorage`) and is never sent to the page, logged, or included in backups.
 - **yt-dlp**, pinned to release 2026.11.23, is downloaded once from its official GitHub release and run only if its SHA-256 matches the pinned value. No ffmpeg is needed: Rune saves YouTube's own AAC (m4a) stream without re-encoding.
-- **Every download needs a specific confirmation** (why you may download it, plus a ticked box naming the video). Rune can't verify rights. It refuses live streams, private/unlisted and age-restricted videos, anything needing sign-in, playlists/channels, and files over 90 minutes or 200 MB, and it never uses cookies, logins, proxies or region workarounds. Saving audio from YouTube may also conflict with YouTube's Terms of Service; that is for you (and the project owner) to decide.
+- **Embed covers** (on by default): the video's thumbnail, cut to a full-resolution centred square, becomes the song's cover in Rune.
+- Only what can be fetched without signing in works: Rune never uses cookies or logins, and skips live streams, private/unlisted and age-restricted videos, playlists/channels, and videos over 90 minutes or 200 MB.
 - **What leaves your computer:** search text and video ids go to Google/YouTube; thumbnails load from YouTube image hosts (your IP is visible to them); the tool is fetched from GitHub once. Your library, playlists and stats are never sent anywhere.
-- A history of downloads (title, channel, why you confirmed, date) is kept on your computer only.
+- A history of downloads (title, channel, date) is kept on your computer only.
 
 ## Backup
 
-Profile → Backup has two exports: **Export profile** (small, no songs) and **Export profile with songs** (also contains the audio files and lyrics, so a new device gets everything). Songs you add are copied into Rune's own storage, so deleting the original file doesn't remove them; Rune also asks the browser to keep that storage.
+Profile → Backup has two exports: **Export profile** (no songs) and **Export profile with songs** (also contains the audio files and lyrics, so a new device gets everything). Covers (songs, albums, artists, your picture) are stored exactly as they are, with no resizing or re-compression, so backups can be larger. Songs you add are copied into Rune's own storage, so deleting the original file doesn't remove them; Rune also asks the browser to keep that storage.
 
 ## Download missing songs (Windows app)
 
-When a backup brings in songs that aren't on the device, Device files shows how many and offers **Download missing songs**. Rune looks each one up on YouTube (the song's name up to its first comma, plus its first artist), shows the best match for review, and downloads **only the matches you tick one by one**, after you give a reason you're allowed to. It checks 25 songs at a time (each lookup uses 100 of the 10,000 free daily YouTube API units). Downloaded files fill the existing entry, so playlists, covers and stats stay linked. Bulk "download everything" without per-song review is deliberately not offered (see the project's legal notes).
+When a backup brings in songs that aren't on the device, Device files shows how many and offers **Download missing songs**. Rune looks each one up on YouTube (the song's name up to its first comma, plus its first artist) and shows the best match for each. Matches that look right are pre-ticked; untick any that don't, then download. It checks 25 songs at a time (each lookup uses 100 of the 10,000 free daily YouTube API units). Downloaded files fill the existing entry, so playlists, covers and stats stay linked.
 
 ## Keyboard shortcuts
 
