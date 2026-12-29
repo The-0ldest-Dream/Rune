@@ -1,0 +1,16 @@
+{
+  "name": "rune-music",
+  "version": "2.0.0",
+  "description": "Rune \u2014 a private, offline-first music player for your own songs and music videos. Runs entirely in the browser.",
+  "private": true,
+  "license": "MIT",
+  "workspaces": [
+    "client"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w client",
+    "build": "npm run build -w client",
+    "build:static": "npm run build -w client",
+    "test": "npm test -w client && node --test desktop/test/downloader.test.js desktop/test/manager.test.js"
+  }
+}
