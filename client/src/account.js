@@ -29,6 +29,9 @@ export function addAccount(name) {
   raw.setItem(LIST, JSON.stringify([...listAccounts(), { id, name: name.trim() || 'New account' }]));
   switchAccount(id);
 }
+export const renameAccount = (id, name) => {
+  if (name.trim()) raw.setItem(LIST, JSON.stringify(listAccounts().map((a) => (a.id === id ? { ...a, name: name.trim() } : a))));
+};
 export const forgetAccount = (id) => raw.setItem(LIST, JSON.stringify(listAccounts().filter((a) => a.id !== id)));
 /** Removes an account that is not in use, with all its data. */
 export function removeAccount(id) {

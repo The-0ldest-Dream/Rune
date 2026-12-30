@@ -95,7 +95,7 @@ export default function FullScreen({ onClose, winFull = false, onToggleWindow })
           <div className="fs-verse"><LyricsPanel variant="fs" /></div>
         ) : view === 'duet' ? (
           <div className="fs-duet">
-            <div className="fs-duet-lyrics"><LyricsPanel variant="fs" /></div>
+            <div className="fs-duet-lyrics"><LyricsPanel variant="fs" fallback={<div className="fs-duet-viz"><Visualizer height={300} bars={48} /></div>} /></div>
             <div className="fs-duet-art">
               {art}
               <div className="fs-duet-meta"><strong>{current.title}</strong><span>{current.artist}</span></div>

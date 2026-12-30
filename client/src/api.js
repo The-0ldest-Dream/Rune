@@ -1,5 +1,4 @@
 // Thin fetch wrapper + data hooks. All server calls go through /api.
-import { ls } from './account.js';
 import { useCallback, useEffect, useState } from 'react';
 import { coverSvg } from '../../server/src/cover.js';
 
@@ -8,8 +7,8 @@ export const STATIC = typeof __STATIC__ !== 'undefined' && __STATIC__;
 
 
 const TOKEN_KEY = 'rune.token';
-export const getToken = () => ls.getItem(TOKEN_KEY);
-export const setToken = (t) => (t ? ls.setItem(TOKEN_KEY, t) : ls.removeItem(TOKEN_KEY));
+export const getToken = () => localStorage.getItem(TOKEN_KEY);
+export const setToken = (t) => (t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY));
 
 async function request(method, path, body) {
   if (STATIC) {

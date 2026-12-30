@@ -903,8 +903,6 @@ select option, select optgroup { background-color: var(--menu, #282828); color: 
 .app > .playerbar { background-color: transparent; }
 .fs.has-backdrop::after { content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 42%, transparent 35%, rgba(0,0,0,.55)); }
 .fs.immersive .ly-tools { opacity: 0; pointer-events: none; }
-.acct-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-.acct-row strong { flex: 1; }
 
 .mini { --tone: #3a3a44; gap: 12px; background: linear-gradient(165deg, var(--tone), #0e0e12 75%); user-select: none; }
 .mini-drag { position: absolute !important; top: 6px; left: 50%; width: 56px; height: 12px; margin-left: -28px; -webkit-app-region: drag; cursor: move; }
@@ -930,3 +928,13 @@ select option, select optgroup { background-color: var(--menu, #282828); color: 
   .fs-head { padding: 14px 12px; }
   .fs-head h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 }
+
+/* ---------- v9: account switcher, duet visualiser ---------- */
+.accounts { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 14px; width: 100%; }
+.acct-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.acct-chip { display: inline-flex; align-items: center; gap: 2px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 999px; }
+.acct-chip.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.acct-chip button { display: inline-flex; align-items: center; padding: 3px 5px; background: none; border: 0; color: inherit; cursor: pointer; font: inherit; }
+.fs-duet-viz { display: grid; place-items: center; width: 100%; height: 100%; }
+.fs-duet-viz canvas { width: 100%; }
+@media (max-width: 800px) { .fs-duet-viz { display: none; } }

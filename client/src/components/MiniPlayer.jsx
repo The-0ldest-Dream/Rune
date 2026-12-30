@@ -114,9 +114,6 @@ export function useMiniPlayer(toast) {
     return () => window.removeEventListener('pagehide', bye);
   }, [win]);
 
-  // The Windows app opens the mini player when the window is minimised.
-  useEffect(() => window.runeDesktop?.onOpenMini?.(open), [open]);
-
   const portal = win && !win.closed ? createPortal(<MiniPlayer />, win.document.body) : null;
   return { open, close, isOpen: !!win, portal, supported };
 }

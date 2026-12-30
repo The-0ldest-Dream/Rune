@@ -24,11 +24,6 @@ contextBridge.exposeInMainWorld('runeDesktop', {
     },
   },
   miniLayout: (compact) => ipcRenderer.send('mini-layout', !!compact),
-  onOpenMini(cb) {
-    const handler = () => cb();
-    ipcRenderer.on('open-mini', handler);
-    return () => ipcRenderer.removeListener('open-mini', handler);
-  },
   /** Calls cb('prev' | 'toggle' | 'next') when a taskbar button is pressed. Returns an unsubscribe function. */
   onTransport(cb) {
     const handler = (_event, cmd) => cb(cmd);

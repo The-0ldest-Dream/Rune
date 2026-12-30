@@ -58,7 +58,7 @@ function createWindow() {
   win.maximize();
   win.show();
   win.loadURL('app://rune/index.html');
-  win.on('minimize', () => win.webContents.send('open-mini'));
+  win.on('show', updateThumbar);   // Windows drops the taskbar buttons when a window is hidden
   win.webContents.on('did-create-window', (child) => {   // the mini player takes the main window's place
     mini = child;
     win.hide();

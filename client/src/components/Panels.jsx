@@ -155,7 +155,7 @@ const SOURCES = { file: 'embedded in the song file', lrc: 'from a .lrc file', on
  * Lyrics lines + states (loading / ask / none / error). `variant`: 'panel' (side panel), 'card' (small card in Now playing),
  * 'fs' (big, full-screen Verse / Duet look).
  */
-function LyricsBody({ lyr, variant = 'panel' }) {
+function LyricsBody({ lyr, variant = 'panel', fallback = null }) {
   const { current, seek } = usePlayer();
   const { time } = usePlayerTime();
   const lib = useLibrary();
@@ -183,6 +183,8 @@ function LyricsBody({ lyr, variant = 'panel' }) {
   const msg = (icon, text, extra) => (
     <div className={`panel-empty ${small ? 'small' : ''}`}>{!small && <Icon name={icon} size={36} />}<p>{text}</p>{extra}</div>
   );
+  const noLyrics = ['video', 'none', 'error'].includes(state.status) || (state.status === 'ask' && dismissed);
+  if (current && fallback && noLyrics) return fallback;
   if (!current) return msg('lyrics', 'Play a song to see its lyrics.');
   if (state.status === 'video') return msg('video', 'Lyrics aren’t available for videos.');
   if (state.status === 'loading' || state.status === 'idle') return <div className="status" role="status"><span className="spinner" /> Looking for lyrics…</div>;
@@ -227,10 +229,10 @@ function LyricsBody({ lyr, variant = 'panel' }) {
 }
 
 /** Lyrics for the current song (side panel or the full-screen Verse / Duet themes). */
-export function LyricsPanel({ variant = 'panel' }) {
+export function LyricsPanel({ variant = 'panel', fallback }) {
   const { current } = usePlayer();
   const lyr = useLyrics(current);
-  return <LyricsBody lyr={lyr} variant={variant} />;
+  return <LyricsBody lyr={lyr} variant={variant} fallback={fallback} />;
 }
 
 /** The coloured card in Now playing: a few lines of lyrics (or the visualizer), with Show more / Show less. */

@@ -52,7 +52,7 @@ export function PlayerProvider({ children }) {
   const [loading, setLoading] = useState(false);
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [volume, setVolumeState] = useState(1);
+  const [volume, setVolumeState] = useState(() => Number(ls.getItem('rune.vol') ?? 0.8));
   const [muted, setMuted] = useState(false);
   const [rate, setRateState] = useState(() => clamp(Number(ls.getItem('rune.rate')) || 1, 0.5, 2));
   const [xfade, setXfadeState] = useState(() => clamp(Number(ls.getItem('rune.xfade')) || 0, 0, 12));

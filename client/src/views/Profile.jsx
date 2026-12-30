@@ -1,5 +1,5 @@
 // Profile: photo, name, username, a top-10 songs chart, and backup (export / import).
-import { accountId, addAccount, listAccounts, removeAccount, switchAccount } from '../account.js';
+import { accountId, addAccount, listAccounts, removeAccount, renameAccount, switchAccount } from '../account.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLibrary } from '../store/library.jsx';
 import { usePlayer } from '../store/player.jsx';
@@ -175,25 +175,42 @@ function DeleteDialog({ onClose }) {
 }
 
 function Accounts() {
-  const [name, setName] = useState('');
-  const [, redraw] = useState(0);
+  const [draft, setDraft] = useState(null);          // { id: account being renamed, or 'new', name }
   const [confirm, setConfirm] = useState('');
+  const [, redraw] = useState(0);
+  const save = (e) => {
+    e.preventDefault();
+    if (!draft.name.trim()) return;
+    if (draft.id === 'new') addAccount(draft.name); else renameAccount(draft.id, draft.name);
+    setDraft(null);
+  };
   return (
-    <section className="stats backup">
-      <h2>Accounts</h2>
-      <p className="muted small">Each account has its own songs, playlists, stats, settings and profile. There are no passwords: anyone using this device can switch.</p>
-      {listAccounts().map((a) => (
-        <div key={a.id} className="acct-row">
-          <strong>{a.name}</strong>
-          {a.id === accountId ? <span className="muted">In use</span> : <button className="btn ghost" onClick={() => switchAccount(a.id)}>Switch</button>}
-          {a.id && a.id !== accountId && <button className="link-btn danger" onClick={() => { if (confirm !== a.id) { setConfirm(a.id); return; } removeAccount(a.id); redraw((n) => n + 1); }}>{confirm === a.id ? 'Tap again to delete its data' : 'Remove'}</button>}
+    <div className="accounts" aria-label="Accounts">
+      <div className="acct-chips">
+        {listAccounts().map((a) => (
+          <span key={a.id} className={`acct-chip ${a.id === accountId ? 'on' : ''}`}>
+            <button type="button" onClick={() => a.id !== accountId && switchAccount(a.id)} title={a.id === accountId ? 'In use' : 'Switch to this account'}>{a.name}</button>
+            <button type="button" aria-label={`Rename ${a.name}`} title="Rename" onClick={() => setDraft({ id: a.id, name: a.name })}><Icon name="edit" size={14} /></button>
+            {a.id && a.id !== accountId && <button type="button" aria-label={`Remove ${a.name}`} title="Remove" onClick={() => setConfirm(a.id)}><Icon name="trash" size={14} /></button>}
+          </span>
+        ))}
+        <span className="acct-chip"><button type="button" onClick={() => setDraft({ id: 'new', name: '' })}>+ Add account</button></span>
+      </div>
+      {draft && (
+        <form className="row center" onSubmit={save}>
+          <input className="filter-input" autoFocus value={draft.name} maxLength={40} placeholder="Account name" aria-label="Account name" onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+          <button type="button" className="btn ghost" onClick={() => setDraft(null)}>Cancel</button>
+          <button className="btn" disabled={!draft.name.trim()}>Save</button>
+        </form>
+      )}
+      {confirm && (
+        <div className="row center">
+          <span>Delete this account and all its songs?</span>
+          <button type="button" className="btn ghost" onClick={() => setConfirm('')}>Cancel</button>
+          <button type="button" className="btn ghost danger" onClick={() => { removeAccount(confirm); setConfirm(''); redraw((n) => n + 1); }}>Delete</button>
         </div>
-      ))}
-      <form className="row" onSubmit={(e) => { e.preventDefault(); if (name.trim()) addAccount(name); }}>
-        <input className="filter-input" value={name} maxLength={40} placeholder="New account name" aria-label="New account name" onChange={(e) => setName(e.target.value)} />
-        <button className="btn" disabled={!name.trim()}>Add account</button>
-      </form>
-    </section>
+      )}
+    </div>
   );
 }
 
@@ -254,9 +271,8 @@ export default function ProfilePage() {
             <div className="row center"><button type="button" className="btn ghost" onClick={() => setEditing(false)}>Cancel</button><button className="btn">Save</button></div>
           </form>
         )}
+        <Accounts />
       </div>
-
-      <Accounts />
 
       <section className="stats" aria-labelledby="stats-title">
         <div className="stats-head">
