@@ -455,8 +455,24 @@ export function PlayerProvider({ children }) {
     return d.onTransport((cmd) => { if (cmd === 'toggle') toggle(); else if (cmd === 'next') next(); else if (cmd === 'prev') prev(); });
   }, [toggle, next, prev]);
   useEffect(() => {
-    window.runeDesktop?.sendState({ playing, hasTrack: !!current });
-  }, [playing, current?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+    const d = window.runeDesktop;
+    if (!d) return undefined;
+    let live = true;
+    const state = { playing, hasTrack: !!current, title: current?.title, artist: current?.artist };
+    d.sendState(state);
+    if (current?.cover) {             // a small copy of the cover for the desktop widget
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas');
+        c.width = c.height = 200;
+        const side = Math.min(img.width, img.height);
+        c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 200, 200);
+        try { if (live) d.sendState({ ...state, art: c.toDataURL('image/jpeg', 0.8) }); } catch { /* cross-origin cover */ }
+      };
+      img.src = current.cover;
+    }
+    return () => { live = false; };
+  }, [playing, current?.id, current?.cover, current?.title, current?.artist]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const value = useMemo(() => ({
     engine, current, queue, index: st.index, label: st.label, playing, loading, volume, muted, shuffle, repeat,

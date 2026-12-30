@@ -1,4 +1,4 @@
-// Profile: photo, name, username, a top-10 songs chart, and backup (export / import).
+// Profile: photo, name, accounts, a top-10 songs chart, and backup (export / import).
 import { accountId, addAccount, listAccounts, removeAccount, renameAccount, switchAccount } from '../account.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLibrary } from '../store/library.jsx';
@@ -159,7 +159,7 @@ function DeleteDialog({ onClose }) {
         <h2 id="del-title">Delete your account and all data?</h2>
         <p>This permanently removes everything Rune keeps on this device:</p>
         <ul className="del-list">
-          <li>your profile, photo and username</li>
+          <li>your profile, and photo</li>
           <li>all songs and music videos stored in Rune, with their covers, artists and albums</li>
           <li>playlists, listening stats, search history and settings</li>
         </ul>
@@ -214,6 +214,24 @@ function Accounts() {
   );
 }
 
+function DesktopSettings() {
+  const api = window.runeDesktop?.desktop;
+  const [s, setS] = useState(null);
+  useEffect(() => { api?.get().then(setS); }, [api]);
+  if (!api || !s) return null;
+  const set = (patch) => api.set(patch).then(setS);
+  return (
+    <section className="stats backup">
+      <h2>Desktop</h2>
+      <label className="row"><input type="checkbox" checked={s.autoStart} onChange={(e) => set({ autoStart: e.target.checked })} /> Start Rune with Windows (in the background)</label>
+      <label className="row">Widget
+        <select value={s.widget} onChange={(e) => set({ widget: e.target.value })}><option value="off">Off</option><option value="card">Card</option><option value="bar">Bar</option></select>
+      </label>
+      <label className="row"><input type="checkbox" checked={s.onTop} onChange={(e) => set({ onTop: e.target.checked })} /> Keep the widget above other windows</label>
+    </section>
+  );
+}
+
 export default function ProfilePage() {
   const lib = useLibrary();
   const { profile, avatarUrl, stats } = lib;
@@ -231,7 +249,7 @@ export default function ProfilePage() {
   const max = top[0]?.seconds || 1;
   const total = Object.values(stats).reduce((n, s) => n + s.seconds, 0);
 
-  const save = (e) => { e.preventDefault(); lib.saveProfile(form); setEditing(false); };
+  const save = (e) => { e.preventDefault(); lib.saveProfile(form); renameAccount(accountId, form.name); setEditing(false); };
 
   const doExport = async (withSongs = false) => {
     setBusy(withSongs ? 'export-songs' : 'export');
@@ -261,18 +279,18 @@ export default function ProfilePage() {
         {!editing ? (
           <>
             <h1 className="profile-name">{profile.name || 'Your name'}</h1>
-            <p className="profile-user">{profile.username ? `@${profile.username}` : '@username'}</p>
+            <Accounts />
             <button className="btn ghost" onClick={() => { setForm(profile); setEditing(true); }}><Icon name="edit" size={16} /> Edit profile</button>
           </>
         ) : (
           <form className="profile-form" onSubmit={save}>
             <label className="field"><span>Name</span><input value={form.name} maxLength={40} onChange={(e) => setForm({ ...form, name: e.target.value })} autoFocus /></label>
-            <label className="field"><span>Username</span><input value={form.username} maxLength={30} onChange={(e) => setForm({ ...form, username: e.target.value })} placeholder="optional" /></label>
             <div className="row center"><button type="button" className="btn ghost" onClick={() => setEditing(false)}>Cancel</button><button className="btn">Save</button></div>
           </form>
         )}
-        <Accounts />
       </div>
+
+      <DesktopSettings />
 
       <section className="stats" aria-labelledby="stats-title">
         <div className="stats-head">

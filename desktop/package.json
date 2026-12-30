@@ -26,6 +26,9 @@
     "files": [
       "main.js",
       "preload.js",
+      "extras.js",
+      "widget-preload.js",
+      "widget.html",
       "downloader/*.js",
       "package.json",
       "build/icon.png",

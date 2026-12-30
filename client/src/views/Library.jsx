@@ -125,53 +125,46 @@ export function LocalPage() {
   const ids = [...selected];
 
   return (
-    <>
+    <div className={`dev-page ${over ? 'over' : ''}`}
+      onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOver(false); }}
+      onDrop={(e) => { e.preventDefault(); setOver(false); lib.addFiles(e.dataTransfer.files); }}>
       <div className="section-head">
-        <h1>Device files</h1>
+        <h1>Device files <span className="muted dev-count">{lib.tracks.length}</span></h1>
         <div className="row">
           <a className="icon-btn mobile-only" href="#/videos" aria-label="Upload music videos" title="Upload music videos"><Icon name="video" size={22} /></a>
           {lib.duplicateCount > 0 && !selecting && <button className="btn ghost" onClick={async () => { const n = await lib.mergeDuplicates(); lib.toast(`Merged ${n} duplicate ${n === 1 ? 'song' : 'songs'}.`); }}>Remove {lib.duplicateCount} duplicate{lib.duplicateCount === 1 ? '' : 's'}</button>}
-          {lib.tracks.length > 0 && !selecting && <button className="btn ghost" onClick={() => setSelecting(true)}>Select</button>}
           {lib.tracks.length > 0 && !selecting && <button className="btn" onClick={() => playQueue(shown, 0, 'Device files')}><Icon name="play" size={16} /> Play all</button>}
         </div>
       </div>
 
-      <div className={`dropzone ${over ? 'over' : ''}`}
-        onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
-        onDrop={(e) => { e.preventDefault(); setOver(false); lib.addFiles(e.dataTransfer.files); }}>
-        <Icon name="upload" size={32} />
-        <p><strong>Drop songs here</strong><br /><span className="muted">MP3, FLAC, OGG, M4A, WAV, OPUS. Cover art, artist and album are read from the file. Stored in your browser — files never leave your device.</span></p>
-        <div className="row">
-          <button className="btn" onClick={() => fileInput.current.click()}>Choose files</button>
-          <button className="btn ghost" onClick={() => dirInput.current.click()}>Choose folder</button>
-        </div>
+      <div className="dev-bar">
+        <input className="filter-input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search device files" aria-label="Search device files"
+          onKeyDown={(e) => { if (e.key === 'Escape') setQ(''); }} />
+        <button className="btn ghost" onClick={() => fileInput.current.click()}><Icon name="plus" size={16} /> Songs</button>
+        <button className="btn ghost" onClick={() => dirInput.current.click()}><Icon name="folder" size={16} /> Folder</button>
+        {lib.supportsFolders && <button className="btn ghost" onClick={lib.linkFolder} title="New songs in a linked folder are added when Rune opens">Link folder</button>}
+        {lib.tracks.length > 0 && !selecting && <button className="btn ghost" onClick={() => setSelecting(true)}>Select</button>}
         <input ref={fileInput} type="file" accept="audio/*,.flac,.opus,.m4a" multiple hidden onChange={(e) => { lib.addFiles(e.target.files); e.target.value = ''; }} />
         <input ref={dirInput} type="file" webkitdirectory="" directory="" multiple hidden onChange={(e) => { lib.addFiles(e.target.files); e.target.value = ''; }} />
       </div>
+      {needle && <p className="muted small">{shown.length} of {lib.tracks.length}</p>}
 
-      {lib.supportsFolders ? (
-        <section className="folders">
-          <div className="section-head">
-            <h3>Auto-add from a folder</h3>
-            <div className="row">
-              {lib.folders.length > 0 && <button className="btn ghost" onClick={lib.rescanFolders}>Scan now</button>}
-              <button className="btn ghost" onClick={lib.linkFolder}><Icon name="folder" size={16} /> Link a music folder</button>
-            </div>
-          </div>
-          <p className="muted small">New songs (and .lrc lyrics files) in a linked folder are added automatically each time you open Rune. Removing a file from the folder doesn’t remove it from Rune.</p>
+      {lib.folders.length > 0 && (
+        <div className="dev-folders">
           {lib.folders.map((f) => (
-            <div key={f.id} className="folder-row">
-              <Icon name="folder" size={18} />
-              <span className="folder-name">{f.name}</span>
-              <span className="muted small">{f.status === 'scanning' ? 'Scanning…' : f.status === 'needs-permission' ? 'Needs permission' : f.status === 'error' ? 'Couldn’t read this folder' : f.last ? `Scanned · ${f.added} new` : 'Linked'}</span>
-              {f.status === 'needs-permission' && <button className="btn" onClick={() => lib.allowFolder(f.id)}>Allow access</button>}
+            <span key={f.id} className="dev-chip">
+              <Icon name="folder" size={14} /> {f.name}
+              {f.status === 'needs-permission' && <button className="link-btn" onClick={() => lib.allowFolder(f.id)}>Allow access</button>}
+              {f.status === 'scanning' && <span className="muted">Scanning…</span>}
+              {f.status === 'error' && <span className="muted">Couldn’t read</span>}
               <button className="link-btn danger" onClick={() => lib.unlinkFolder(f.id)}>Unlink</button>
-            </div>
+            </span>
           ))}
-        </section>
-      ) : (
-        <p className="muted small">Tip: on Chrome or Edge on a computer you can link a music folder here and new songs are added automatically.</p>
+          <button className="link-btn" onClick={lib.rescanFolders}>Scan now</button>
+        </div>
       )}
+
+      {!lib.tracks.length && <p className="dev-empty muted">Drop songs anywhere on this page. Files never leave your device.</p>}
 
       {unknown.length > 0 && !selecting && (
         <div className="notice-card">
@@ -194,15 +187,6 @@ export function LocalPage() {
         </div>
       )}
 
-      {(
-        <div className="row device-search">
-          <input className="filter-input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search device files" aria-label="Search device files"
-            onKeyDown={(e) => { if (e.key === 'Escape') setQ(''); }} />
-          {q && <button className="btn ghost" onClick={() => setQ('')}>Clear</button>}
-          {needle && <span className="muted small">{shown.length} of {lib.tracks.length}</span>}
-        </div>
-      )}
-
       {missing.length > 0 && (
         <div className="missing-bar">
           <span>{missing.length} {missing.length === 1 ? 'song from your backup isn’t' : 'songs from your backup aren’t'} on this device.</span>
@@ -215,6 +199,6 @@ export function LocalPage() {
       {covers && <CoverFetchDialog ids={covers} onClose={() => setCovers(null)} />}
       <TrackList tracks={shown} label="Device files" selectable={selecting} selected={selected} onToggle={toggle}
         onRemove={(i) => lib.removeFile(shown[i].id)} removeLabel="Remove from library" emptyText={needle ? 'No device files match your search.' : 'No songs yet — add some above.'} />
-    </>
+    </div>
   );
 }

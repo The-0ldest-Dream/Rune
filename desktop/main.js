@@ -4,6 +4,7 @@ const { app, BrowserWindow, Menu, ipcMain, nativeImage, net, protocol, safeStora
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { registerDownloader } = require('./downloader');
+const setupExtras = require('./extras');
 
 const ROOT = path.join(__dirname, 'app');
 const MIME = {
@@ -26,8 +27,13 @@ app.commandLine.appendSwitch('disable-features', 'SpareRendererForSitePerProcess
 const MINI = { full: [320, 420], compact: [400, 112] };
 let win = null;
 let mini = null;
+let extras = null;
+const startHidden = process.argv.includes('--hidden');   // launched with Windows
+app.setAppUserModelId('com.rune.music');
+// Only the app's own page may send commands.
+const trusted = (e) => e.sender === win?.webContents && !!e.senderFrame?.url.startsWith('app://rune/');
 ipcMain.on('mini-layout', (e, compact) => {
-  if (!mini || mini.isDestroyed() || e.sender !== win?.webContents) return;
+  if (!mini || mini.isDestroyed() || !trusted(e)) return;
   mini.setResizable(true);
   mini.setContentSize(...MINI[compact ? 'compact' : 'full']);
   mini.setResizable(false);
@@ -35,36 +41,53 @@ ipcMain.on('mini-layout', (e, compact) => {
 let playerState = { playing: false, hasTrack: false };
 
 // Windows taskbar thumbnail buttons: previous / play-pause / next (like other music players).
-function updateThumbar() {
-  if (process.platform !== 'win32' || !win || win.isDestroyed()) return;
+let thumbRetry = null;
+function updateThumbar(attempt = 0) {
+  clearTimeout(thumbRetry);
+  if (process.platform !== 'win32' || !win || win.isDestroyed() || !win.isVisible()) return;
   const img = (name) => nativeImage.createFromPath(path.join(__dirname, 'build', 'thumb', `${name}.png`));
   const flags = playerState.hasTrack ? [] : ['disabled'];
   const send = (cmd) => () => win && !win.isDestroyed() && win.webContents.send('transport', cmd);
-  win.setThumbarButtons([
+  const ok = win.setThumbarButtons([
     { tooltip: 'Previous', icon: img('prev'), flags, click: send('prev') },
     { tooltip: playerState.playing ? 'Pause' : 'Play', icon: img(playerState.playing ? 'pause' : 'play'), flags, click: send('toggle') },
     { tooltip: 'Next', icon: img('next'), flags, click: send('next') },
   ]);
+  if (!ok && attempt < 5) thumbRetry = setTimeout(() => updateThumbar(attempt + 1), 800);   // taskbar button not ready yet
 }
-ipcMain.on('player-state', (_event, state) => { playerState = state; updateThumbar(); });
+ipcMain.on('player-state', (e, s) => {
+  if (!trusted(e)) return;
+  const text = (v) => String(v || '').slice(0, 200);
+  const art = typeof s?.art === 'string' && s.art.startsWith('data:image/') && s.art.length < 300000 ? s.art : '';
+  playerState = { playing: !!s?.playing, hasTrack: !!s?.hasTrack, title: text(s?.title), artist: text(s?.artist), art };
+  updateThumbar();
+  extras?.update(playerState);
+});
+function showMain() {
+  if (mini) { mini.close(); return; }
+  if (!win) { createWindow(); return; }
+  if (win.isMinimized()) win.restore();
+  if (!win.isVisible()) { win.maximize(); win.show(); }
+  win.focus();
+}
 
-function createWindow() {
+function createWindow(hidden = false) {
   win = new BrowserWindow({
     width: 1180, height: 760, minWidth: 360, minHeight: 520,
-    show: false, backgroundColor: '#000000', title: 'Rune', icon: path.join(__dirname, 'build', 'icon.png'),
+    show: !hidden, backgroundColor: '#000000', title: 'Rune', icon: path.join(__dirname, 'build', 'icon.png'),
     autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, spellcheck: false },
   });
-  win.maximize();
-  win.show();
+  if (!hidden) win.maximize();
   win.loadURL('app://rune/index.html');
-  win.on('show', updateThumbar);   // Windows drops the taskbar buttons when a window is hidden
+  for (const ev of ['show', 'restore', 'focus']) win.on(ev, () => setTimeout(updateThumbar, 300));
+  win.on('close', (e) => { if (extras?.keepRunning()) { e.preventDefault(); win.hide(); } });
   win.webContents.on('did-create-window', (child) => {   // the mini player takes the main window's place
     mini = child;
     win.hide();
     child.on('closed', () => { mini = null; if (win && !win.isDestroyed()) { win.show(); win.maximize(); } });
   });
-  win.webContents.on('did-finish-load', updateThumbar);
+  win.webContents.on('did-finish-load', () => updateThumbar());
   const external = (url) => { if (/^https?:/.test(url)) shell.openExternal(url); };
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url === 'about:blank' || url === '') {   // the mini player
@@ -80,24 +103,35 @@ function createWindow() {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => { if (mini) mini.close(); else if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+  app.on('second-instance', showMain);
 
   app.whenReady().then(() => {
     Menu.setApplicationMenu(null);
     protocol.handle('app', async (request) => {
-      let pathname = decodeURIComponent(new URL(request.url).pathname);
+      let pathname;
+      try { pathname = decodeURIComponent(new URL(request.url).pathname); } catch { return new Response('Bad request', { status: 400 }); }
       if (pathname === '/' || pathname === '') pathname = '/index.html';
       const file = path.normalize(path.join(ROOT, pathname));
-      if (!file.startsWith(ROOT)) return new Response('Forbidden', { status: 403 });
+      if (!file.startsWith(ROOT + path.sep)) return new Response('Forbidden', { status: 403 });
       try {
         const body = await fs.readFile(file);
-        return new Response(body, { headers: { 'content-type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream' } });
+        return new Response(body, { headers: {
+          'content-type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream',
+          'content-security-policy': "object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+          'x-content-type-options': 'nosniff',
+        } });
       } catch {
         return new Response('Not found', { status: 404 });
       }
     });
     registerDownloader({ app, ipcMain, safeStorage, net, getWindow: () => win });
-    createWindow();
+    // Rune never needs these, so refuse them outright.
+    const blocked = ['media', 'geolocation', 'notifications', 'midi', 'midiSysex', 'pointerLock', 'openExternal', 'hid', 'serial', 'usb'];
+    app.on('web-contents-created', (_e, wc) => wc.on('will-attach-webview', (ev) => ev.preventDefault()));
+    const { session } = require('electron');
+    session.defaultSession.setPermissionRequestHandler((_wc, permission, done) => done(!blocked.includes(permission)));
+    createWindow(startHidden);
+    extras = setupExtras({ getWindow: () => win, showMain, trusted });
     app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
   });
 

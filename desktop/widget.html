@@ -1,0 +1,39 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-CpFzfz8ypQotyZnYTlV6m2P9ZXvZybclTK5Y+kjJzXM='">
+<style>
+  body { margin: 0; font: 13px 'Segoe UI', sans-serif; color: #fff; user-select: none; overflow: hidden; }
+  #w { box-sizing: border-box; height: 100vh; padding: 14px; border-radius: 18px; display: flex; flex-direction: column; align-items: center; gap: 8px;
+    background: linear-gradient(150deg, #2b2b3af2, #0d0d12f2); -webkit-app-region: drag; }
+  img { width: 160px; height: 160px; border-radius: 12px; object-fit: cover; background: #ffffff14; }
+  img:not([src]) { visibility: hidden; }
+  .info { min-width: 0; max-width: 100%; text-align: center; }
+  .info div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #t { font-weight: 600; } #a { opacity: .65; }
+  nav { display: flex; gap: 6px; }
+  button { -webkit-app-region: no-drag; border: 0; background: #ffffff14; color: #fff; width: 34px; height: 34px; border-radius: 50%; cursor: pointer; font-size: 14px; }
+  button:hover { background: #ffffff30; }
+  .top { position: fixed; top: 6px; right: 6px; opacity: 0; display: flex; gap: 4px; }
+  .top button { width: 22px; height: 22px; font-size: 11px; background: #000a; }
+  body:hover .top { opacity: 1; }
+  .bar { flex-direction: row !important; padding: 10px !important; gap: 10px !important; }
+  .bar img { width: 74px; height: 74px; flex: none; }
+  .bar .info { flex: 1; text-align: left; }
+</style>
+<div id="w">
+  <img id="c" alt="">
+  <div class="info"><div id="t">Rune</div><div id="a">Nothing is playing</div></div>
+  <nav><button data-c="prev" title="Previous">&#9198;&#xFE0E;</button><button data-c="toggle" id="p" title="Play or pause">&#9654;&#xFE0E;</button><button data-c="next" title="Next">&#9197;&#xFE0E;</button></nav>
+</div>
+<div class="top"><button data-c="open" title="Open Rune">&#x2922;</button><button data-c="close" title="Close widget">&#x2715;</button></div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  document.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) window.widget.send(b.dataset.c); });
+  window.widget.onState((s) => {
+    $('w').className = s.size === 'bar' ? 'bar' : '';
+    $('t').textContent = s.hasTrack ? s.title : 'Rune';
+    $('a').textContent = s.hasTrack ? s.artist : 'Nothing is playing';
+    $('p').textContent = s.playing ? '\u23F8\uFE0E' : '\u25B6\uFE0E';
+    if (s.art) $('c').src = s.art; else $('c').removeAttribute('src');
+  });
+</script>

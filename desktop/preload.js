@@ -23,6 +23,10 @@ contextBridge.exposeInMainWorld('runeDesktop', {
       return () => ipcRenderer.removeListener('dl:event', handler);
     },
   },
+  desktop: {
+    get: () => call('desktop:get'),
+    set: (patch) => call('desktop:set', patch),
+  },
   miniLayout: (compact) => ipcRenderer.send('mini-layout', !!compact),
   /** Calls cb('prev' | 'toggle' | 'next') when a taskbar button is pressed. Returns an unsubscribe function. */
   onTransport(cb) {
@@ -32,6 +36,9 @@ contextBridge.exposeInMainWorld('runeDesktop', {
   },
   /** Tells the shell whether music is playing so it can show Play or Pause. */
   sendState(state) {
-    ipcRenderer.send('player-state', { playing: !!state?.playing, hasTrack: !!state?.hasTrack });
+    ipcRenderer.send('player-state', {
+      playing: !!state?.playing, hasTrack: !!state?.hasTrack,
+      title: String(state?.title || ''), artist: String(state?.artist || ''), art: String(state?.art || ''),
+    });
   },
 });

@@ -938,3 +938,12 @@ select option, select optgroup { background-color: var(--menu, #282828); color: 
 .fs-duet-viz { display: grid; place-items: center; width: 100%; height: 100%; }
 .fs-duet-viz canvas { width: 100%; }
 @media (max-width: 800px) { .fs-duet-viz { display: none; } }
+
+/* ---------- v10: compact device files ---------- */
+.dev-page { min-height: 100%; border-radius: 12px; outline: 2px dashed transparent; outline-offset: -4px; }
+.dev-page.over { outline-color: var(--accent); }
+.dev-count { font-size: 14px; font-weight: 400; }
+.dev-bar, .dev-folders { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 12px; }
+.dev-bar .filter-input { flex: 1; min-width: 180px; }
+.dev-chip { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 999px; background: var(--elev); font-size: 13px; }
+.dev-empty { text-align: center; padding: 32px 0; }
