@@ -54,6 +54,15 @@ function registerDownloader({ app, ipcMain, safeStorage, net, getWindow, platfor
     return { ok: true };
   });
 
+  handle('dl:forget', async (id) => {
+    if (!/^[a-z0-9]{1,20}$/.test(id)) return { ok: false };
+    for (const name of [`youtube-key-${id}.bin`, `history-${id}.json`]) {
+      const file = path.join(root, name);
+      if (file !== keyFile && file !== histFile) require('node:fs').rmSync(file, { force: true });
+    }
+    return { ok: true };
+  });
+
   handle('dl:status', async () => {
     const tool = platformOk ? await tools.toolStatus(binDir) : { ready: false, version: tools.PINNED.version };
     return { ok: true, platformOk, encryption: !!safeStorage?.isEncryptionAvailable?.(), hasKey: !!readKey(), tool: { ready: tool.ready, version: tool.version }, busy: !!active };

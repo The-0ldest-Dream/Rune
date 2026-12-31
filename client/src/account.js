@@ -39,4 +39,5 @@ export function removeAccount(id) {
   indexedDB.deleteDatabase(dbName(id));
   clearSettings(id);
   forgetAccount(id);
+  globalThis.runeDesktop?.downloader?.forgetAccount?.(id);
 }

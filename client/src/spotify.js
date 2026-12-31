@@ -1,6 +1,21 @@
 // Reads Spotify playlist exports: the "Download your data" JSON (Playlist1.json) or an Exportify-style CSV.
 import { norm, parseArtists } from './util.js';
 
+/** Accepts only real Spotify playlist links (https or spotify: URI). → { ok, id } or { ok: false, reason } */
+export function parseSpotifyPlaylistLink(input) {
+  const text = String(input || '').trim();
+  const no = (reason) => ({ ok: false, reason });
+  if (!text) return no('Paste a playlist link first.');
+  let id = /^spotify:playlist:([A-Za-z0-9]{22})$/.exec(text)?.[1];
+  if (!id) {
+    let url;
+    try { url = new URL(text); } catch { return no('That isn’t a link.'); }
+    if (url.protocol !== 'https:' || url.hostname !== 'open.spotify.com' || url.username || url.password || url.port) return no('Use a link from https://open.spotify.com.');
+    id = /^\/(?:intl-[a-z-]+\/|embed\/)?playlist\/([A-Za-z0-9]{22})\/?$/.exec(url.pathname)?.[1];
+  }
+  return id ? { ok: true, id } : no('That isn’t a playlist link.');
+}
+
 /** Minimal CSV parser (quotes, commas and newlines inside quotes). */
 export function parseCsv(text) {
   const rows = [];

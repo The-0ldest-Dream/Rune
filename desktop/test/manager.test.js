@@ -33,7 +33,7 @@ test('every channel refuses callers that are not the Rune app page', async () =>
     await assert.rejects(h.handlers.get(ch)({ senderFrame: { url: 'https://evil.example/' } }, 'x'), /blocked/, ch);
     await assert.rejects(h.handlers.get(ch)({ senderFrame: null }, 'x'), /blocked/, ch);
   }
-  assert.deepEqual([...h.handlers.keys()].sort(), ['dl:account', 'dl:cancel', 'dl:clearKey', 'dl:cover', 'dl:history', 'dl:prepareTool', 'dl:search', 'dl:setKey', 'dl:start', 'dl:status', 'dl:take']);
+  assert.deepEqual([...h.handlers.keys()].sort(), ['dl:account', 'dl:cancel', 'dl:clearKey', 'dl:cover', 'dl:forget', 'dl:history', 'dl:prepareTool', 'dl:search', 'dl:setKey', 'dl:start', 'dl:status', 'dl:take']);
 });
 
 test('API key: validated, encrypted at rest, never returned to the page, removable', async () => {

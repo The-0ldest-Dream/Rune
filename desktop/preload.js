@@ -6,6 +6,7 @@ const call = (channel, ...args) => ipcRenderer.invoke(channel, ...args);
 
 contextBridge.exposeInMainWorld('runeDesktop', {
   downloader: {
+    forgetAccount: (id) => call('dl:forget', String(id ?? '')),
     setAccount: (id) => call('dl:account', String(id ?? '')),
     status: () => call('dl:status'),
     setKey: (key) => call('dl:setKey', String(key ?? '')),
@@ -34,11 +35,12 @@ contextBridge.exposeInMainWorld('runeDesktop', {
     ipcRenderer.on('transport', handler);
     return () => ipcRenderer.removeListener('transport', handler);
   },
+  sendProgress: (time, duration) => ipcRenderer.send('player-progress', Number(time), Number(duration)),
   /** Tells the shell whether music is playing so it can show Play or Pause. */
   sendState(state) {
     ipcRenderer.send('player-state', {
       playing: !!state?.playing, hasTrack: !!state?.hasTrack,
-      title: String(state?.title || ''), artist: String(state?.artist || ''), art: String(state?.art || ''),
+      title: String(state?.title || ''), artist: String(state?.artist || ''), art: String(state?.art || ''), tone: String(state?.tone || ''),
     });
   },
 });
