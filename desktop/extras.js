@@ -3,7 +3,7 @@ const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, screen } = require
 const fs = require('node:fs');
 const path = require('node:path');
 
-const SIZES = { card: [230, 300], bar: [350, 96] };
+const SIZES = { card: [280, 380], bar: [350, 96] };
 
 module.exports = function setupExtras({ getWindow, showMain, trusted }) {
   const file = path.join(app.getPath('userData'), 'desktop-settings.json');
@@ -26,7 +26,7 @@ module.exports = function setupExtras({ getWindow, showMain, trusted }) {
     const area = screen.getPrimaryDisplay().workArea;
     const visible = screen.getAllDisplays().some(({ workArea: a }) => settings.x >= a.x && settings.y >= a.y && settings.x < a.x + a.width - 40 && settings.y < a.y + a.height - 40);
     widget = new BrowserWindow({
-      width, height, x: visible ? settings.x : area.x + area.width - width - 24, y: visible ? settings.y : area.y + area.height - height - 24,
+      width, height, useContentSize: true, x: visible ? settings.x : area.x + area.width - width - 24, y: visible ? settings.y : area.y + area.height - height - 24,
       frame: false, transparent: true, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: settings.onTop,
       webPreferences: { preload: path.join(__dirname, 'widget-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false },
     });
@@ -76,15 +76,18 @@ module.exports = function setupExtras({ getWindow, showMain, trusted }) {
 
   ipcMain.handle('desktop:get', (e) => (trusted(e) ? get() : null));
   ipcMain.handle('desktop:set', (e, patch) => (trusted(e) ? set(patch || {}) : null));
-  ipcMain.on('widget-cmd', (e, cmd) => {
+  ipcMain.on('widget-cmd', (e, cmd, value) => {
     if (!widget || e.sender !== widget.webContents) return;
     if (['prev', 'toggle', 'next'].includes(cmd)) transport(cmd);
+    else if (cmd === 'seek' && Number.isFinite(value) && value >= 0) transport(`seek:${value}`);
+    else if (cmd === 'size') set({ widget: settings.widget === 'card' ? 'bar' : 'card' });
     else if (cmd === 'open') showMain();
     else if (cmd === 'close') set({ widget: 'off' });
   });
 
   return {
-    update(next) { state = next; buildMenu(); push(); },
+    update(next) { state = { ...state, ...next }; buildMenu(); push(); },
+    progress(time, duration) { state = { ...state, time, duration }; push(); },
     // With a widget on screen, closing the window keeps the music going in the background.
     keepRunning: () => !quitting && !!widget,
   };

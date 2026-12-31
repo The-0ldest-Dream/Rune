@@ -214,20 +214,40 @@ function Accounts() {
   );
 }
 
-function DesktopSettings() {
+function Toggle({ label, hint, ...input }) {
+  return (
+    <label className="pref">
+      <span><strong>{label}</strong>{hint && <small>{hint}</small>}</span>
+      <input type="checkbox" role="switch" {...input} />
+    </label>
+  );
+}
+
+function Preferences() {
+  const lib = useLibrary();
   const api = window.runeDesktop?.desktop;
   const [s, setS] = useState(null);
   useEffect(() => { api?.get().then(setS); }, [api]);
-  if (!api || !s) return null;
   const set = (patch) => api.set(patch).then(setS);
   return (
-    <section className="stats backup">
-      <h2>Desktop</h2>
-      <label className="row"><input type="checkbox" checked={s.autoStart} onChange={(e) => set({ autoStart: e.target.checked })} /> Start Rune with Windows (in the background)</label>
-      <label className="row">Widget
-        <select value={s.widget} onChange={(e) => set({ widget: e.target.value })}><option value="off">Off</option><option value="card">Card</option><option value="bar">Bar</option></select>
-      </label>
-      <label className="row"><input type="checkbox" checked={s.onTop} onChange={(e) => set({ onTop: e.target.checked })} /> Keep the widget above other windows</label>
+    <section className="stats backup prefs" aria-labelledby="prefs-title">
+      <h2 id="prefs-title">Preferences</h2>
+      <Toggle label="Find lyrics online" hint="Sends the song’s title, artist, album and length to lrclib.net." checked={lib.lyricsOnline === '1'} onChange={(e) => lib.setLyricsOnline(e.target.checked)} />
+      <Toggle label="Reduce effects" hint="No beat glow, blur or page transitions." defaultChecked={getReduceFx()} onChange={(e) => setReduceFx(e.target.checked)} />
+      <Toggle label="Transparent full-screen controls" hint={glassSupported() ? 'The controls turn see-through over the cover.' : 'Not supported here.'} defaultChecked={getGlass()} disabled={!glassSupported()} onChange={(e) => setGlass(e.target.checked)} />
+      {s && (
+        <>
+          <h3>Desktop</h3>
+          <Toggle label="Start with Windows" hint="Rune opens quietly in the background." checked={s.autoStart} onChange={(e) => set({ autoStart: e.target.checked })} />
+          <div className="pref">
+            <span><strong>Widget</strong><small>A mini player that stays on your desktop.</small></span>
+            <div className="seg" role="group" aria-label="Widget">
+              {[['off', 'Off'], ['card', 'Card'], ['bar', 'Bar']].map(([v, t]) => <button key={v} type="button" className={s.widget === v ? 'on' : ''} aria-pressed={s.widget === v} onClick={() => set({ widget: v })}>{t}</button>)}
+            </div>
+          </div>
+          <Toggle label="Keep widget on top" hint="Show it above other windows." checked={s.onTop} onChange={(e) => set({ onTop: e.target.checked })} />
+        </>
+      )}
     </section>
   );
 }
@@ -290,7 +310,7 @@ export default function ProfilePage() {
         )}
       </div>
 
-      <DesktopSettings />
+      <Preferences />
 
       <section className="stats" aria-labelledby="stats-title">
         <div className="stats-head">
@@ -316,28 +336,10 @@ export default function ProfilePage() {
 
       <Recap />
 
-      <section className="stats backup" aria-labelledby="lyrics-title">
-        <h2 id="lyrics-title">Lyrics</h2>
-        <p className="muted">Rune shows lyrics found inside your song files and in <code>.lrc</code> files next to them. It can also look up the rest online, once per song, in the free LRCLIB database.</p>
-        <label className="switch">
-          <input type="checkbox" checked={lib.lyricsOnline === '1'} onChange={(e) => lib.setLyricsOnline(e.target.checked)} />
-          <span>Find lyrics online automatically</span>
-        </label>
-        <p className="muted small">When on, the title, artist, album and length of a song are sent to lrclib.net when you open its lyrics. Nothing else is shared.</p>
-      </section>
-
       <section className="stats backup" aria-labelledby="theme-title">
         <h2 id="theme-title">Appearance</h2>
         <p className="muted">Pick a theme, or choose “Custom” and set your own colours. Text colours adjust automatically.</p>
         <ThemePicker />
-        <label className="switch fx-switch">
-          <input type="checkbox" defaultChecked={getReduceFx()} onChange={(e) => setReduceFx(e.target.checked)} />
-          <span>Reduce effects <span className="muted">(no beat glow, blur or page transitions)</span></span>
-        </label>
-        <label className="switch fx-switch">
-          <input type="checkbox" defaultChecked={getGlass()} disabled={!glassSupported()} onChange={(e) => setGlass(e.target.checked)} />
-          <span>Transparent fullscreen mode <span className="muted">{glassSupported() ? '(the play/pause controls at the bottom turn transparent over the cover)' : '(not supported by this browser)'}</span></span>
-        </label>
       </section>
 
       {apps.host && (

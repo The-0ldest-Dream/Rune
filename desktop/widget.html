@@ -1,39 +1,72 @@
 <!doctype html>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-CpFzfz8ypQotyZnYTlV6m2P9ZXvZybclTK5Y+kjJzXM='">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-L/yqNkHIYOYIxvU/d/WLGAzLOFuZEFIUWiHBN4UuSCo='">
 <style>
-  body { margin: 0; font: 13px 'Segoe UI', sans-serif; color: #fff; user-select: none; overflow: hidden; }
-  #w { box-sizing: border-box; height: 100vh; padding: 14px; border-radius: 18px; display: flex; flex-direction: column; align-items: center; gap: 8px;
-    background: linear-gradient(150deg, #2b2b3af2, #0d0d12f2); -webkit-app-region: drag; }
-  img { width: 160px; height: 160px; border-radius: 12px; object-fit: cover; background: #ffffff14; }
-  img:not([src]) { visibility: hidden; }
-  .info { min-width: 0; max-width: 100%; text-align: center; }
+  /* Mirrors the mini player in client/src/styles.css: keep the two in step. */
+  body { margin: 0; overflow: hidden; color: #fff; user-select: none; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  #w { --tone: #3a3a44; position: relative; box-sizing: border-box; height: 100vh; padding: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    overflow: hidden; border: 1px solid #ffffff26; border-radius: 8px; background: linear-gradient(165deg, var(--tone), #0e0e12 75%); }
+  .drag { position: absolute; top: 6px; left: 50%; width: 56px; height: 12px; margin-left: -28px; -webkit-app-region: drag; cursor: move; }
+  .drag::after { content: ""; position: absolute; inset: 4px 12px; border-radius: 2px; background: #ffffff47; }
+  #c { width: 190px; height: 190px; flex: none; border-radius: 12px; object-fit: cover; background: #ffffff14; box-shadow: 0 14px 36px #0000008c; }
+  #c:not([src]) { visibility: hidden; }
+  .info { max-width: 100%; min-width: 0; text-align: center; }
   .info div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #t { font-weight: 600; } #a { opacity: .65; }
-  nav { display: flex; gap: 6px; }
-  button { -webkit-app-region: no-drag; border: 0; background: #ffffff14; color: #fff; width: 34px; height: 34px; border-radius: 50%; cursor: pointer; font-size: 14px; }
-  button:hover { background: #ffffff30; }
-  .top { position: fixed; top: 6px; right: 6px; opacity: 0; display: flex; gap: 4px; }
-  .top button { width: 22px; height: 22px; font-size: 11px; background: #000a; }
+  #t { font-size: 17px; font-weight: 700; } #a { font-size: 13px; color: #ffffffb8; }
+  .seek { display: flex; align-items: center; gap: 8px; width: 100%; }
+  .seek span { width: 38px; text-align: center; font-size: 11px; color: #ffffffb8; font-variant-numeric: tabular-nums; }
+  input { -webkit-appearance: none; flex: 1; min-width: 0; height: 14px; margin: 0; background: transparent; cursor: pointer; --p: 0%; }
+  input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, #fff var(--p), #ffffff47 var(--p)); }
+  input::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; background: #fff; opacity: 0; }
+  input:hover::-webkit-slider-thumb { opacity: 1; }
+  nav { display: flex; align-items: center; gap: 10px; flex: none; }
+  button { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: none; color: #fff; cursor: pointer; }
+  #p { width: 36px; height: 36px; background: #fff; color: #000; }
+  #p:hover { transform: scale(1.06); }
+  .top { position: absolute; top: 6px; left: 8px; display: flex; gap: 2px; z-index: 2; opacity: 0; transition: opacity .2s; }
+  .top button { width: 28px; height: 28px; background: #00000073; }
   body:hover .top { opacity: 1; }
-  .bar { flex-direction: row !important; padding: 10px !important; gap: 10px !important; }
-  .bar img { width: 74px; height: 74px; flex: none; }
+  #line { display: none; position: absolute; left: 0; bottom: 0; height: 2px; background: #ffffffb3; }
+  .empty .seek, .empty nav { visibility: hidden; }
+  #w.bar { flex-direction: row; justify-content: flex-start; gap: 12px; padding: 12px 12px 12px 14px; background: linear-gradient(112deg, var(--tone) 0%, color-mix(in srgb, var(--tone) 60%, #111) 38%, #111 62%); }
+  .bar::after { content: ""; position: absolute; top: -20%; bottom: -20%; left: 50%; width: 1px; transform: rotate(22deg); background: linear-gradient(transparent, #ffffff47, transparent); pointer-events: none; }
+  .bar #c { width: 72px; height: 72px; }
   .bar .info { flex: 1; text-align: left; }
+  .bar .seek { display: none; }
+  .bar nav { gap: 2px; position: relative; z-index: 1; }
+  .bar .top { top: 14px; left: 14px; }
+  .bar .top button { width: 24px; height: 24px; }
+  .bar #line { display: block; }
 </style>
-<div id="w">
+<div id="w" class="empty">
+  <div class="drag"></div>
+  <div class="top"><button data-c="open" title="Open Rune"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg></button><button data-c="size" title="Card or bar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><button data-c="close" title="Close widget"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <img id="c" alt="">
-  <div class="info"><div id="t">Rune</div><div id="a">Nothing is playing</div></div>
-  <nav><button data-c="prev" title="Previous">&#9198;&#xFE0E;</button><button data-c="toggle" id="p" title="Play or pause">&#9654;&#xFE0E;</button><button data-c="next" title="Next">&#9197;&#xFE0E;</button></nav>
+  <div class="info"><div id="t">Nothing is playing</div><div id="a"></div></div>
+  <div class="seek"><span id="now">0:00</span><input id="s" type="range" min="0" max="1" step="0.1" value="0" aria-label="Seek"><span id="end">0:00</span></div>
+  <nav><button data-c="prev" title="Previous"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zM9.5 12l8.5 6V6z"/></svg></button><button data-c="toggle" id="p" title="Play or pause"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button><button data-c="next" title="Next"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button></nav>
+  <i id="line"></i>
 </div>
-<div class="top"><button data-c="open" title="Open Rune">&#x2922;</button><button data-c="close" title="Close widget">&#x2715;</button></div>
 <script>
   const $ = (id) => document.getElementById(id);
+  const fmt = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  let bar = false, dur = 0, dragging = false;
   document.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) window.widget.send(b.dataset.c); });
+  $('s').addEventListener('input', () => { dragging = true; });
+  $('s').addEventListener('change', () => { dragging = false; window.widget.send('seek', Number($('s').value)); });
   window.widget.onState((s) => {
-    $('w').className = s.size === 'bar' ? 'bar' : '';
-    $('t').textContent = s.hasTrack ? s.title : 'Rune';
-    $('a').textContent = s.hasTrack ? s.artist : 'Nothing is playing';
-    $('p').textContent = s.playing ? '\u23F8\uFE0E' : '\u25B6\uFE0E';
+    bar = s.size === 'bar';
+    $('w').className = bar ? 'bar' : '';
+    $('w').classList.toggle('empty', !s.hasTrack);
+    $('t').textContent = s.hasTrack ? s.title : 'Nothing is playing';
+    $('a').textContent = s.hasTrack ? s.artist : '';
+    $('p').innerHTML = s.playing ? '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>' : '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+    if (s.tone) $('w').style.setProperty('--tone', s.tone);
     if (s.art) $('c').src = s.art; else $('c').removeAttribute('src');
+    dur = s.duration || 0;
+    const now = Math.min(s.time || 0, dur), pct = (dur ? (now / dur) * 100 : 0) + '%';
+    if (!dragging) { $('s').max = dur || 1; $('s').value = now; $('s').style.setProperty('--p', pct); }
+    $('now').textContent = fmt(now); $('end').textContent = fmt(dur);
+    $('line').style.width = pct;
   });
 </script>

@@ -255,7 +255,7 @@ function LyricsCard({ expanded = false, onToggle }) {
       </header>
       <div className="lc-body">
         {showViz
-          ? <><Visualizer height={expanded ? 220 : 110} bars={32} />{mode === 'lyrics' && status === 'none' && lib.lyricsOnline !== '1' && <p className="lc-note">Turn on online lyrics in Profile, or add a .lrc file.</p>}</>
+          ? <><Visualizer height={expanded ? 240 : 140} bars={32} />{mode === 'lyrics' && status === 'none' && lib.lyricsOnline !== '1' && <p className="lc-note">Turn on online lyrics in Profile, or add a .lrc file.</p>}</>
           : <LyricsBody lyr={lyr} variant="card" />}
       </div>
       {!showViz && status === 'ready' && <button className="btn show-more" onClick={onToggle}>{expanded ? 'Show less' : 'Show more'}</button>}

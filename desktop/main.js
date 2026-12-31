@@ -24,7 +24,7 @@ app.commandLine.appendSwitch('enable-features', 'HardwareMediaKeyHandling,MediaS
 // Lower memory use: don't keep a spare renderer process warm.
 app.commandLine.appendSwitch('disable-features', 'SpareRendererForSitePerProcess');
 
-const MINI = { full: [320, 420], compact: [400, 112] };
+const MINI = { full: [280, 380], compact: [350, 96] };   // same sizes as the widget (extras.js)
 let win = null;
 let mini = null;
 let extras = null;
@@ -59,9 +59,13 @@ ipcMain.on('player-state', (e, s) => {
   if (!trusted(e)) return;
   const text = (v) => String(v || '').slice(0, 200);
   const art = typeof s?.art === 'string' && s.art.startsWith('data:image/') && s.art.length < 300000 ? s.art : '';
-  playerState = { playing: !!s?.playing, hasTrack: !!s?.hasTrack, title: text(s?.title), artist: text(s?.artist), art };
+  const tone = /^hsl\(\d+ \d+% \d+%\)$/.test(s?.tone) ? s.tone : '#3a3a44';
+  playerState = { playing: !!s?.playing, hasTrack: !!s?.hasTrack, title: text(s?.title), artist: text(s?.artist), art, tone };
   updateThumbar();
   extras?.update(playerState);
+});
+ipcMain.on('player-progress', (e, time, duration) => {
+  if (trusted(e) && Number.isFinite(time) && Number.isFinite(duration)) extras?.progress(time, duration);
 });
 function showMain() {
   if (mini) { mini.close(); return; }

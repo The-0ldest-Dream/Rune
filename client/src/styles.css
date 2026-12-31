@@ -911,10 +911,10 @@ select option, select optgroup { background-color: var(--menu, #282828); color: 
 .mini:hover .mini-top, .mini-top:focus-within { opacity: 1; }
 .mini-top .icon-btn { background: rgba(0,0,0,.45); border-radius: 50%; width: 28px; height: 28px; }
 .mini-art { width: auto; }
-.mini .mini-cover { width: min(64vw, 46vh); }
+.mini .mini-cover { width: min(68vw, 50vh); }
 .mini.compact { flex-direction: row; justify-content: flex-start; gap: 12px; padding: 12px 12px 12px 14px; background: linear-gradient(112deg, var(--tone) 0%, color-mix(in srgb, var(--tone) 60%, #111) 38%, #111 62%); }
 .mini.compact::after { content: ""; position: absolute; top: -20%; bottom: -20%; left: 50%; width: 1px; transform: rotate(22deg); background: linear-gradient(transparent, rgba(255,255,255,.28), transparent); }
-.mini.compact .mini-cover { width: 76px; height: 76px; flex: none; }
+.mini.compact .mini-cover { width: 72px; height: 72px; flex: none; }
 .mini.compact .mini-info { flex: 1; min-width: 0; align-items: flex-start; text-align: left; }
 .mini.compact .mini-controls { gap: 2px; flex: none; }
 .mini.compact .mini-top { left: 16px; top: 14px; }
@@ -947,3 +947,23 @@ select option, select optgroup { background-color: var(--menu, #282828); color: 
 .dev-bar .filter-input { flex: 1; min-width: 180px; }
 .dev-chip { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 999px; background: var(--elev); font-size: 13px; }
 .dev-empty { text-align: center; padding: 32px 0; }
+
+/* ---------- v11: profile header and preferences ---------- */
+.profile-head .accounts { margin: 6px 0 4px; }
+.acct-chips { padding: 5px; border-radius: 999px; background: var(--elev); }
+.acct-chip { height: 34px; box-sizing: border-box; border-color: transparent; font-weight: 600; font-size: 13px; }
+.acct-chip.on { border-color: transparent; }
+.profile-head > .btn.ghost { border-color: transparent; background: var(--elev); }
+.prefs h3 { margin: 18px 0 4px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.pref { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.pref:last-child { border-bottom: 0; padding-bottom: 0; }
+.pref > span { display: flex; flex-direction: column; min-width: 0; }
+.pref small { color: var(--muted); font-size: 12px; }
+.pref input[type=checkbox] { -webkit-appearance: none; appearance: none; position: relative; flex: none; width: 40px; height: 22px; margin: 0; border-radius: 11px; background: var(--track); cursor: pointer; transition: background .2s; }
+.pref input[type=checkbox]::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .2s; }
+.pref input[type=checkbox]:checked { background: var(--accent); }
+.pref input[type=checkbox]:checked::after { transform: translateX(18px); }
+.pref input:disabled { opacity: .4; cursor: default; }
+.seg { display: inline-flex; flex: none; padding: 3px; border-radius: 999px; background: var(--track); }
+.seg button { border: 0; background: none; color: inherit; padding: 5px 14px; border-radius: 999px; font: inherit; font-size: 13px; cursor: pointer; }
+.seg button.on { background: var(--accent); color: var(--accent-ink); }
